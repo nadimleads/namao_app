@@ -1,15 +1,18 @@
 # Namao
 
-**Save any video or audio to your Android phone.**
+**One link. One tap. Any video or audio, saved to your phone.**
 
-Saving a video to your phone is harder than it should be. Download websites are full of ads and
-pop-ups. Most apps work for only one site, so you need one for YouTube, another for Facebook and
-another for TikTok. If you only want the sound, you need a converter app too. And a playlist has to
-be saved one video at a time.
+You found a video you want to keep. Then the trouble starts: a download website buried in ads and
+pop-ups, one app for YouTube, another for Facebook, another for TikTok, a converter app just to get
+the sound, and a playlist you have to save one video at a time.
 
-Namao is one app for all of that. Paste a link, tap Download, and the file lands in your phone's
-Download folder. It works with YouTube and about 1,800 other sites, saves audio as MP3 by itself, and
-takes a whole playlist in one go. No ads, no sign-ups, no account.
+**Namao replaces all of them.**
+
+- **Paste a link, tap Download.** The file lands in your phone's Download folder.
+- **YouTube and about 1,800 other sites**, all in one app.
+- **Just want the sound?** Namao saves it as an MP3 by itself.
+- **A whole playlist** in one go.
+- **No ads, no sign-ups, no account.**
 
 ## What it can do
 
