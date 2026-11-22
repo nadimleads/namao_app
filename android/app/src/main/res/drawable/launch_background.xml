@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Splash screen on Android 7-11: the page colour with the logo in the middle.
+     Android 12+ builds its own from values-v31/styles.xml. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:drawable="@color/splash_bg" />
+    <item android:drawable="@drawable/splash_logo" android:gravity="center" android:width="240dp" android:height="240dp" />
+</layer-list>

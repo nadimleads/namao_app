@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The release build removes unused resources. This keeps the yt-dlp copy that
+     youtubedl-android carries as a raw resource, whatever the shrinker concludes. -->
+<resources xmlns:tools="http://schemas.android.com/tools"
+    tools:keep="@raw/ytdlp" />

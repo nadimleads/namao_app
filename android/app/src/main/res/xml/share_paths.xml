@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- "Share app": the APK copy that other apps (WhatsApp, Bluetooth…) may read. Wiped at app start. -->
+<paths>
+    <cache-path name="share" path="share/" />
+</paths>

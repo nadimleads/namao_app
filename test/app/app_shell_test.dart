@@ -1,0 +1,141 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:videodownloader/app/app_shell.dart';
+import 'package:videodownloader/app/app_theme.dart';
+import 'package:videodownloader/engine/download_controller.dart';
+import 'package:videodownloader/features/download/download_screen.dart';
+import 'package:videodownloader/features/files/files_screen.dart';
+import 'package:videodownloader/features/settings/about_screen.dart';
+import 'package:videodownloader/features/settings/settings_screen.dart';
+
+import '../support/fake_engine.dart';
+
+/// The tabs: built when first opened, kept afterwards.
+void main() {
+  testWidgets('a tab is built the first time it is opened, then kept', (
+    tester,
+  ) async {
+    final engine = FakeEngine.install();
+    engine.library = [
+      {
+        'uri': 'content://media/1',
+        'name': 'A video.mp4',
+        'folder': '',
+        'size': 1024,
+        'date': 0,
+        'mime': 'video/mp4',
+      },
+    ];
+    final controller = DownloadController();
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light,
+        home: AppShell(controller: controller),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // Only the Download page exists, and the saved files haven't been read.
+    expect(find.byType(DownloadScreen), findsOneWidget);
+    expect(find.byType(FilesScreen), findsNothing);
+    expect(find.byType(SettingsScreen), findsNothing);
+    expect(engine.callNames, isNot(contains('library')));
+
+    await tester.tap(find.byIcon(Icons.video_library_outlined));
+    await tester.pumpAndSettle();
+    expect(find.byType(FilesScreen), findsOneWidget);
+    expect(find.text('A video'), findsOneWidget);
+    expect(engine.callNames.where((c) => c == 'library'), hasLength(1));
+    final filesState = tester.state(find.byType(FilesScreen));
+
+    await tester.tap(find.byIcon(Icons.settings_outlined));
+    await tester.pumpAndSettle();
+    expect(find.byType(SettingsScreen), findsOneWidget);
+
+    // Coming back keeps the same page, and reads the files again in case they changed.
+    await tester.tap(find.byIcon(Icons.video_library_outlined));
+    await tester.pumpAndSettle();
+    expect(tester.state(find.byType(FilesScreen)), same(filesState));
+    expect(engine.callNames.where((c) => c == 'library'), hasLength(2));
+  });
+
+  testWidgets('a shared link brings the Download tab back', (tester) async {
+    final engine = FakeEngine.install();
+    final controller = DownloadController();
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light,
+        home: AppShell(controller: controller),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(Icons.settings_outlined));
+    await tester.pumpAndSettle();
+
+    engine.send({'type': 'shared', 'text': 'Look! https://youtu.be/abc'});
+    await tester.pumpAndSettle();
+
+    final link = tester.widget<TextField>(find.byType(TextField));
+    expect(link.controller!.text, 'https://youtu.be/abc');
+    // The Download tab is the one on show again.
+    expect(find.byIcon(Icons.download_rounded), findsWidgets);
+    expect(find.byIcon(Icons.settings_outlined), findsOneWidget);
+  });
+
+  testWidgets('the button in the home header opens About the App', (tester) async {
+    FakeEngine.install();
+    final controller = DownloadController();
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light,
+        home: AppShell(controller: controller),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('About the App'));
+    await tester.pumpAndSettle();
+    expect(find.byType(AboutScreen), findsOneWidget);
+    expect(find.text('Hi, this is Nadim 👋'), findsOneWidget);
+
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(find.byType(AboutScreen), findsNothing);
+    expect(find.byType(DownloadScreen), findsOneWidget);
+  });
+
+  testWidgets('Convert a video to audio: from Downloaded Files, progress shows on the Download tab', (tester) async {
+    final engine = FakeEngine.install();
+    final controller = DownloadController();
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light,
+        home: AppShell(controller: controller),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('Downloaded Files'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Convert a video to audio'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+
+    expect(engine.callNames, contains('convert'));
+    expect(controller.job!.fromPhone, isTrue);
+    // Back on the Download tab, with the progress card showing the video's name.
+    expect(find.text('My holiday.mp4'), findsOneWidget);
+    expect(find.text('Cancel'), findsOneWidget);
+
+    engine.done(controller.job!.id, files: ['My holiday.mp3']);
+    await tester.pumpAndSettle();
+    expect(find.text('Saved'), findsOneWidget);
+    expect(find.text('My holiday.mp3'), findsOneWidget);
+    // Nothing to "try again" with a link for a conversion.
+    expect(find.text('Try again'), findsNothing);
+  });
+}
