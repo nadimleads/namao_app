@@ -10,7 +10,7 @@ Namao works with YouTube and about 1,800 other sites, because it runs
 
 - **Videos as MP4**, in Best, 1080p, 720p or 480p
 - **Audio as MP3**, with no separate converter app
-- **Whole playlists**, or just one video from a playlist
+- **Whole playlists**, one video from a playlist, or just the ones you pick
 - **A video already on your phone** turned into an MP3
 - **English subtitles**, when the video has them
 - **Background downloads** that keep going with the screen off, with a notification and a Cancel button
