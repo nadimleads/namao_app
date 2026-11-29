@@ -61,10 +61,16 @@ Your files go to **Download / Video Downloader** on your phone, and they are lis
 If a site suddenly stops working, open **Settings** and tap **Update Engine**. The Engine is the part
 that knows how each site works, and it updates itself without a new version of the app.
 
+## Updates
+
+When a new version of Namao is out, the home page shows **Update now**. Tap it, and the app downloads
+the new version and opens Android's installer, where you tap **Install**. Your settings and files stay.
+The first time, Android asks you to allow Namao to install apps: allow it.
+
 ## Good to know
 
 - Nothing is kept inside the app, so it never fills up your phone.
-- The app has no ads and no tracking, and it has no server of its own. It talks only to the site you download from, and to GitHub to update the Engine.
+- The app has no ads and no tracking, and it has no server of its own. It talks only to the site you download from, and to GitHub to update the Engine and to look for a new version of the app.
 - Download only what you have the right to download. You are responsible for how you use the app.
 
 ## Build it yourself
