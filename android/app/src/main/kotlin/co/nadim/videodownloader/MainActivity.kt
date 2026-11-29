@@ -42,6 +42,7 @@ class MainActivity : FlutterActivity() {
     override fun onResume() {
         super.onResume()
         DownloadRunner.uiVisible = true
+        bridge?.onResume()
     }
 
     override fun onPause() {

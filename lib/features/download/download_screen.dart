@@ -13,7 +13,6 @@ import 'package:videodownloader/features/download/widgets/options_form.dart';
 import 'package:videodownloader/features/download/widgets/outcome_card.dart';
 import 'package:videodownloader/features/download/widgets/playlist_picker.dart';
 import 'package:videodownloader/features/download/widgets/progress_card.dart';
-import 'package:videodownloader/features/download/widgets/update_card.dart';
 import 'package:videodownloader/widgets/developer_credit.dart';
 
 /// The main page: the link, what to download, the Download button, and the progress
@@ -23,7 +22,7 @@ class DownloadScreen extends StatefulWidget {
 
   final DownloadController controller;
 
-  /// Newer versions of the app itself: "Update now" shows under the header when one is out.
+  /// Newer versions of the app itself: the header shows an Update button when one is out.
   final AppUpdater? updater;
 
   /// Opens "About the App" (the page lives in Settings, so the app shell provides this).
@@ -160,7 +159,7 @@ class _DownloadScreenState extends State<DownloadScreen> {
 
   static Widget _side(Widget child, {Key? key}) => Padding(
     key: key,
-    padding: const EdgeInsets.fromLTRB(20, 0, 20, 28),
+    padding: const EdgeInsets.fromLTRB(20, 0, 20, 18),
     child: child,
   );
 
@@ -182,14 +181,8 @@ class _DownloadScreenState extends State<DownloadScreen> {
                   padding: const EdgeInsets.only(top: 16),
                   sliver: SliverList.list(
                     children: [
-                      _side(AppHeader(onAbout: widget.onAbout)),
-                      // Only when a newer version of the app is out; takes no room otherwise.
-                      if (widget.updater != null)
-                        UpdateCard(
-                          updater: widget.updater!,
-                          busy: job != null,
-                          padding: const EdgeInsets.fromLTRB(20, 0, 20, 28),
-                        ),
+                      // The header's Update button shows only when a newer version is out.
+                      _side(AppHeader(onAbout: widget.onAbout, updater: widget.updater, busy: job != null)),
                       if (_c.engine == EngineState.failed) ...[
                         _side(EngineError(message: _c.engineMessage)),
                       ],
@@ -240,7 +233,7 @@ class _DownloadScreenState extends State<DownloadScreen> {
                                             ? _download
                                             : null,
                                       ),
-                                      const SizedBox(height: 24),
+                                      const SizedBox(height: 16),
                                     ],
                                     PlaylistChoice(
                                       options: _options,
@@ -254,7 +247,7 @@ class _DownloadScreenState extends State<DownloadScreen> {
                                       options: _options,
                                       onChanged: _setOptions,
                                     ),
-                                    const SizedBox(height: 28),
+                                    const SizedBox(height: 20),
                                     DownloadButton(
                                       onPressed:
                                           _c.canDownload &&

@@ -11,6 +11,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
+import android.provider.Settings
 import androidx.core.content.FileProvider
 import androidx.core.content.pm.PackageInfoCompat
 import org.json.JSONObject
@@ -149,10 +150,18 @@ class UpdateProblem(message: String) : Exception(message)
 
 /**
  * Updates of the app itself, from the GitHub Releases of the public repo. (The Engine has its
- * own updates; see Engine.) Android never installs an app silently: the new APK is downloaded
- * into cache/update/ and Android's own installer is opened, where the person taps Install. The
- * first time, Android asks to allow "Install unknown apps" for Namao. An update only installs
- * over an app signed with the same key, and with a version code at least as high.
+ * own updates; see Engine.)
+ *
+ * 1. Android 8+ lets an app install apps only after the person switched on "Allow from this
+ *    source" for it, once. The bridge asks for that BEFORE downloading ([canInstall]).
+ * 2. The new APK is downloaded into cache/update/ and checked ([problem]).
+ * 3. Android's own installer opens ([installIntent]); the person taps Install (or Update).
+ *
+ * Not done on purpose: installing without that last tap (Android 12's
+ * UPDATE_PACKAGES_WITHOUT_USER_ACTION with the PackageInstaller). Tried on 2026-11-30: Google Play
+ * Protect then blocked the update as "Harmful app blocked", which would stop every friend's update.
+ *
+ * An update only installs over an app signed with the same key, and with a version code at least as high.
  */
 object AppUpdate {
 
@@ -276,4 +285,14 @@ object AppUpdate {
     fun cleanUp(context: Context) {
         if (!downloading) File(context.cacheDir, "update").deleteRecursively()
     }
+
+    // ---- 1. "Allow from this source" ----
+
+    /** Whether Android lets Namao install apps. Before Android 8 that is a phone-wide setting. */
+    fun canInstall(context: Context): Boolean =
+        Build.VERSION.SDK_INT < Build.VERSION_CODES.O || context.packageManager.canRequestPackageInstalls()
+
+    /** Android's page with Namao's "Allow from this source" switch. */
+    fun permissionIntent(context: Context): Intent =
+        Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${context.packageName}"))
 }

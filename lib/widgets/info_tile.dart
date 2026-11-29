@@ -26,12 +26,12 @@ class InfoTile extends StatelessWidget {
     return MergeSemantics(
       child: Material(
         color: color ?? scheme.surfaceContainerHigh,
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(18),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onTap,
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 12, 12, 12),
+            padding: const EdgeInsets.fromLTRB(14, 8, 10, 8),
             child: Row(
               children: [
                 Icon(icon, color: scheme.onSurfaceVariant),

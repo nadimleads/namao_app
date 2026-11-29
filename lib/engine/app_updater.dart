@@ -8,7 +8,8 @@ import 'package:videodownloader/engine/ytdl.dart';
 /// getting it: the APK is downloaded and Android's installer opens, where the person taps
 /// Install. (Separate from the Engine's own updates.) Android never updates an app silently.
 class AppUpdater extends ChangeNotifier {
-  AppUpdater({required this.currentVersion, required this.repo}) {
+  AppUpdater({required this.currentVersion, required this.repo, DateTime Function()? now})
+      : _now = now ?? DateTime.now {
     _events = Ytdl.events.listen((e) {
       if (e is YtdlUpdateProgress && downloading) {
         percent = e.percent;
@@ -24,6 +25,14 @@ class AppUpdater extends ChangeNotifier {
   final String repo;
 
   late final StreamSubscription<YtdlEvent> _events;
+
+  final DateTime Function() _now;
+
+  /// When GitHub was last asked.
+  DateTime? _lastCheck;
+
+  /// Coming back to the app asks GitHub again, but not more often than this.
+  static const recheckAfter = Duration(minutes: 5);
 
   /// The newer release, once one has been found.
   AppRelease? release;
@@ -46,6 +55,7 @@ class AppUpdater extends ChangeNotifier {
   /// Asks GitHub once whether a newer version is out. No answer (offline, a private repo, no
   /// release yet) simply means no update is shown; the next app start asks again.
   Future<void> check() async {
+    _lastCheck = _now();
     try {
       final r = await Ytdl.latestRelease(repo);
       if (r == null || r.apkUrl.isEmpty || !isNewer(r.version, currentVersion)) return;
@@ -56,7 +66,17 @@ class AppUpdater extends ChangeNotifier {
     }
   }
 
-  /// "Update now": downloads the new version, then opens Android's installer.
+  /// The app is back on the screen: asks GitHub again, unless an update is already showing or
+  /// it asked a moment ago. (Otherwise a release made while the app sat in the background would
+  /// only show after the app was closed for good and opened again.)
+  Future<void> checkAgain() async {
+    if (release != null || downloading) return;
+    final last = _lastCheck;
+    if (last != null && _now().difference(last) < recheckAfter) return;
+    await check();
+  }
+
+  /// The Update button: downloads the new version, then opens Android's installer.
   Future<void> install() async {
     final r = release;
     if (r == null || downloading) return;
@@ -70,7 +90,7 @@ class AppUpdater extends ChangeNotifier {
       error = e.message;
     }
     // The installer is open now (or it failed). If the person backs out of it, the card
-    // stays, so they can tap Update now again.
+    // stays, so they can tap Update again.
     downloading = false;
     notifyListeners();
   }

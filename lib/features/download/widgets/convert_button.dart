@@ -13,23 +13,24 @@ class ConvertButton extends StatelessWidget {
     final text = Theme.of(context).textTheme;
     return Material(
       color: scheme.surfaceContainerHigh,
-      borderRadius: BorderRadius.circular(20),
+      borderRadius: BorderRadius.circular(18),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onPressed,
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(14, 12, 10, 12),
+          padding: const EdgeInsets.fromLTRB(12, 9, 8, 9),
           child: Row(
             children: [
               Container(
-                width: 44,
-                height: 44,
+                width: 36,
+                height: 36,
                 decoration: BoxDecoration(
                   color: scheme.primaryContainer,
-                  borderRadius: BorderRadius.circular(14),
+                  borderRadius: BorderRadius.circular(11),
                 ),
                 child: Icon(
                   Icons.music_video_rounded,
+                  size: 20,
                   color: scheme.onPrimaryContainer,
                 ),
               ),
@@ -45,7 +46,9 @@ class ConvertButton extends StatelessWidget {
                       ),
                     ),
                     Text(
-                      'Pick a video on your phone and get an MP3',
+                      'Pick a phone video, get its MP3',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: text.bodySmall?.copyWith(
                         color: scheme.onSurfaceVariant,
                       ),

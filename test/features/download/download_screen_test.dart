@@ -87,7 +87,7 @@ void main() {
     expect(find.textContaining('picked'), findsNothing);
   });
 
-  testWidgets('a newer version of the app: Update now under the header, above the link', (tester) async {
+  testWidgets('a newer version of the app: the Update button sits in the header, beside About', (tester) async {
     FakeEngine.install().release = {
         'tag': 'v9.0.0',
         'apk': 'https://github.com/nadimleads/namao_app/releases/download/v9.0.0/namao.apk',
@@ -97,19 +97,22 @@ void main() {
     await updater.check();
     await open(tester, updater: updater);
 
-    expect(find.text('Update now'), findsOneWidget);
-    final card = tester.getTopLeft(find.text('Update available')).dy;
-    expect(card, greaterThan(tester.getTopLeft(find.text('Namao')).dy));
-    expect(card, lessThan(tester.getTopLeft(find.byType(TextField)).dy));
+    expect(find.text('Update'), findsOneWidget);
+    expect(find.text('v9.0.0'), findsOneWidget);
+    // In the header row: level with the name, above the link box. The old card is gone.
+    final button = tester.getCenter(find.text('Update')).dy;
+    expect((button - tester.getCenter(find.text('Namao')).dy).abs(), lessThan(24));
+    expect(button, lessThan(tester.getTopLeft(find.byType(TextField)).dy));
+    expect(find.text('Update available'), findsNothing);
   });
 
-  testWidgets('up to date: no update card at all', (tester) async {
+  testWidgets('up to date: no Update button at all', (tester) async {
     FakeEngine.install().release = {'tag': 'v1.0.0', 'apk': 'https://github.com/x/y/releases/download/v1.0.0/a.apk'};
     final updater = AppUpdater(currentVersion: '1.0.0', repo: 'nadimleads/namao_app');
     addTearDown(updater.dispose);
     await updater.check();
     await open(tester, updater: updater);
-    expect(find.text('Update available'), findsNothing);
-    expect(find.text('Update now'), findsNothing);
+    expect(find.text('Update'), findsNothing);
+    expect(find.text('v1.0.0'), findsNothing);
   });
 }

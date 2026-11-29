@@ -33,15 +33,22 @@ class _AppShellState extends State<AppShell> {
 
   DownloadController get _c => widget.controller;
 
+  /// Coming back to the app asks GitHub again for a newer version (see AppUpdater.checkAgain).
+  late final AppLifecycleListener _lifecycle = AppLifecycleListener(
+    onResume: () => widget.updater?.checkAgain(),
+  );
+
   @override
   void initState() {
     super.initState();
     // A link shared from another app always lands on the Download tab.
     _c.sharedText.addListener(_showDownloadTab);
+    _lifecycle; // Starts listening.
   }
 
   @override
   void dispose() {
+    _lifecycle.dispose();
     _c.sharedText.removeListener(_showDownloadTab);
     super.dispose();
   }
@@ -52,9 +59,9 @@ class _AppShellState extends State<AppShell> {
 
   void _openAbout() {
     FocusScope.of(context).unfocus();
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(builder: (_) => const AboutScreen()),
-    );
+    Navigator.of(
+      context,
+    ).push(MaterialPageRoute<void>(builder: (_) => const AboutScreen()));
   }
 
   /// "Convert a video to audio" on the home page: pick a video on the phone; its progress
@@ -102,53 +109,61 @@ class _AppShellState extends State<AppShell> {
             // The bar floats, so the strip under it is the page colour.
             systemNavigationBarColor: scheme.surface,
           ),
-      child: Scaffold(
-        // Pages scroll behind the floating bar.
-        extendBody: true,
-        body: IndexedStack(
-          index: _tab,
-          children: [
-            DownloadScreen(
-              controller: _c,
-              updater: widget.updater,
-              onAbout: _openAbout,
-              onConvert: _convert,
-            ),
-            if (_opened.contains(1))
-              FilesScreen(controller: _c)
-            else
-              const SizedBox.shrink(),
-            if (_opened.contains(2))
-              SettingsScreen(controller: _c, onOpenFiles: () => _select(1))
-            else
-              const SizedBox.shrink(),
-          ],
-        ),
-        bottomNavigationBar: ListenableBuilder(
-          listenable: _c,
-          builder: (context, _) => FloatingNavBar(
-            selected: _tab,
-            onSelected: _select,
-            items: [
-              NavItem(
-                icon: Icons.download_outlined,
-                selectedIcon: Icons.download_rounded,
-                label: 'Download',
-                dot: _c.job != null,
+      // The phone's Back on another tab goes to the Download tab first; only Back on the
+      // Download tab leaves the app. (Pages opened on top, like About, close as usual.)
+      child: PopScope(
+        canPop: _tab == 0,
+        onPopInvokedWithResult: (didPop, _) {
+          if (!didPop && _tab != 0) _select(0);
+        },
+        child: Scaffold(
+          // Pages scroll behind the floating bar.
+          extendBody: true,
+          body: IndexedStack(
+            index: _tab,
+            children: [
+              DownloadScreen(
+                controller: _c,
+                updater: widget.updater,
+                onAbout: _openAbout,
+                onConvert: _convert,
               ),
-              const NavItem(
-                icon: Icons.video_library_outlined,
-                selectedIcon: Icons.video_library_rounded,
-                label: 'Downloaded Files',
-              ),
-              // Red dot when the engine needs attention.
-              NavItem(
-                icon: Icons.settings_outlined,
-                selectedIcon: Icons.settings_rounded,
-                label: 'Settings',
-                dot: _c.engine == EngineState.failed,
-              ),
+              if (_opened.contains(1))
+                FilesScreen(controller: _c)
+              else
+                const SizedBox.shrink(),
+              if (_opened.contains(2))
+                SettingsScreen(controller: _c, onOpenFiles: () => _select(1))
+              else
+                const SizedBox.shrink(),
             ],
+          ),
+          bottomNavigationBar: ListenableBuilder(
+            listenable: _c,
+            builder: (context, _) => FloatingNavBar(
+              selected: _tab,
+              onSelected: _select,
+              items: [
+                NavItem(
+                  icon: Icons.download_outlined,
+                  selectedIcon: Icons.download_rounded,
+                  label: 'Download',
+                  dot: _c.job != null,
+                ),
+                const NavItem(
+                  icon: Icons.video_library_outlined,
+                  selectedIcon: Icons.video_library_rounded,
+                  label: 'Downloaded Files',
+                ),
+                // Red dot when the engine needs attention.
+                NavItem(
+                  icon: Icons.settings_outlined,
+                  selectedIcon: Icons.settings_rounded,
+                  label: 'Settings',
+                  dot: _c.engine == EngineState.failed,
+                ),
+              ],
+            ),
           ),
         ),
       ),

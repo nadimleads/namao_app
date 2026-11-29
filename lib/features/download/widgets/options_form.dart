@@ -60,7 +60,7 @@ class OptionsForm extends StatelessWidget {
               : Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    const SizedBox(height: 24),
+                    const SizedBox(height: 16),
                     const SectionLabel('Quality'),
                     PillRow<int>(
                       values: DownloadOptions.qualities,
@@ -69,12 +69,13 @@ class OptionsForm extends StatelessWidget {
                       onSelected: (q) =>
                           _change(options.copyWith(maxHeight: q)),
                     ),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: 10),
                     InfoTile(
                       icon: Icons.subtitles_rounded,
                       title: 'English subtitles',
                       subtitle: 'Embedded in the video',
                       trailing: Switch(
+                        materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
                         value: options.subtitles,
                         onChanged: (v) =>
                             _change(options.copyWith(subtitles: v)),
@@ -176,7 +177,7 @@ class PlaylistChoice extends StatelessWidget {
                   ),
                 ),
         ),
-        const SizedBox(height: 24),
+        const SizedBox(height: 16),
       ],
     );
   }
@@ -217,7 +218,7 @@ class _FormatCard extends StatelessWidget {
           color: selected
               ? scheme.primaryContainer
               : scheme.surfaceContainerHigh,
-          borderRadius: BorderRadius.circular(24),
+          borderRadius: BorderRadius.circular(18),
           border: Border.all(
             color: selected ? scheme.primary : Colors.transparent,
             width: 2,
@@ -226,37 +227,38 @@ class _FormatCard extends StatelessWidget {
         child: Material(
           type: MaterialType.transparency,
           child: InkWell(
-            borderRadius: BorderRadius.circular(22),
+            borderRadius: BorderRadius.circular(16),
             onTap: onTap,
             child: Padding(
-              padding: const EdgeInsets.all(16),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
               child: Row(
                 children: [
                   AnimatedContainer(
                     duration: const Duration(milliseconds: 220),
-                    width: 44,
-                    height: 44,
+                    width: 34,
+                    height: 34,
                     decoration: BoxDecoration(
                       color: selected
                           ? scheme.primary
                           : scheme.surfaceContainerHighest,
-                      borderRadius: BorderRadius.circular(14),
+                      borderRadius: BorderRadius.circular(11),
                     ),
                     child: Icon(
                       icon,
+                      size: 19,
                       color: selected
                           ? scheme.onPrimary
                           : scheme.onSurfaceVariant,
                     ),
                   ),
-                  const SizedBox(width: 12),
+                  const SizedBox(width: 10),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
                           title,
-                          style: text.titleMedium?.copyWith(color: fg),
+                          style: text.titleSmall?.copyWith(color: fg, fontWeight: FontWeight.w700),
                         ),
                         Text(
                           subtitle,

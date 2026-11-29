@@ -107,7 +107,7 @@ class _PillRowState<T> extends State<PillRow<T>> {
                           }
                         }),
                         child: Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 13),
+                          padding: const EdgeInsets.symmetric(vertical: 10),
                           child: AnimatedScale(
                             duration: _press,
                             scale: _pressed == i ? 0.94 : 1,

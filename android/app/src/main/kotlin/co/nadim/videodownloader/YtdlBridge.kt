@@ -74,8 +74,14 @@ class YtdlBridge(private val activity: Activity, messenger: BinaryMessenger) {
     /** Text shared into the app before the screen was ready to take it. */
     private var pendingShare: String? = null
 
-    /** An app update is being downloaded. Main thread only. */
+    /** An app update is being downloaded or installed. Main thread only. */
     private var updating = false
+
+    /** "installUpdate" waiting for "Allow from this source" in Android's settings: its link and answer. */
+    private var pendingInstall: Pair<String, MethodChannel.Result>? = null
+
+    /** Android's installer for a downloaded update, waiting for the app to be on screen again. */
+    private var pendingConfirm: Intent? = null
 
     init {
         methods.setMethodCallHandler(::onMethodCall)
@@ -293,7 +299,7 @@ class YtdlBridge(private val activity: Activity, messenger: BinaryMessenger) {
                 background(result) { AppUpdate.latest(repo) }
             }
 
-            // Download the new version of the app, then open Android's installer.
+            // Download the new version of the app, then open Android's installer (AppUpdate explains the steps).
             "installUpdate" -> {
                 val url = call.argument<String>("url") ?: ""
                 if (!url.startsWith("https://github.com/")) {
@@ -301,42 +307,22 @@ class YtdlBridge(private val activity: Activity, messenger: BinaryMessenger) {
                     return
                 }
                 // Installing replaces the app, which would end a running download.
-                if (DownloadRunner.current != null || updating) {
+                if (DownloadRunner.current != null || updating || pendingInstall != null) {
                     result.error("BUSY", "Wait for the download to finish", null)
                     return
                 }
-                updating = true
-                executor.execute {
+                // First "Allow from this source" (once), so the download isn't wasted.
+                if (!AppUpdate.canInstall(app)) {
+                    pendingInstall = url to result
                     try {
-                        val apk = AppUpdate.download(app, url) { percent ->
-                            main.post { sink?.success(mapOf("type" to "update", "percent" to percent)) }
-                        }
-                        val problem = AppUpdate.problem(app, apk)
-                        main.post {
-                            updating = false
-                            if (problem != null) {
-                                result.error("UPDATE", problem, null)
-                            } else {
-                                try {
-                                    activity.startActivity(AppUpdate.installIntent(app, apk))
-                                    result.success(null)
-                                } catch (e: ActivityNotFoundException) {
-                                    result.error("UPDATE", "This phone can't open Android's installer", null)
-                                }
-                            }
-                        }
-                    } catch (e: UpdateProblem) {
-                        main.post {
-                            updating = false
-                            result.error("UPDATE", e.message, null)
-                        }
-                    } catch (e: Exception) {
-                        main.post {
-                            updating = false
-                            result.error("UPDATE", "Couldn't download the update. Check your internet and try again.", null)
-                        }
+                        activity.startActivityForResult(AppUpdate.permissionIntent(app), INSTALL_PERMISSION_REQUEST)
+                    } catch (e: ActivityNotFoundException) {
+                        pendingInstall = null
+                        startUpdate(url, result) // This phone has no such page; Android will ask itself.
                     }
+                    return
                 }
+                startUpdate(url, result)
             }
 
             else -> result.notImplemented()
@@ -362,6 +348,21 @@ class YtdlBridge(private val activity: Activity, messenger: BinaryMessenger) {
     }
 
     fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        if (requestCode == INSTALL_PERMISSION_REQUEST) {
+            val (url, result) = pendingInstall ?: return
+            pendingInstall = null
+            if (AppUpdate.canInstall(app)) {
+                startUpdate(url, result)
+            } else {
+                result.error(
+                    "UPDATE",
+                    "To update, Namao has to be allowed to install apps. Tap Update again and switch on " +
+                        "\"Allow from this source\".",
+                    null,
+                )
+            }
+            return
+        }
         if (requestCode == PICK_VIDEO_REQUEST) {
             val (id, result) = pendingConvert ?: return
             pendingConvert = null
@@ -451,6 +452,54 @@ class YtdlBridge(private val activity: Activity, messenger: BinaryMessenger) {
 
     // --- Threading helper: work off the main thread, reply on it ---
 
+    /** The app is on screen again: show Android's install question if it was waiting for that. */
+    fun onResume() {
+        val confirm = pendingConfirm ?: return
+        pendingConfirm = null
+        showConfirm(confirm)
+    }
+
+    /** Opens Android's installer now, or as soon as the app is on screen again. */
+    private fun showConfirm(intent: Intent) {
+        if (!DownloadRunner.uiVisible) {
+            pendingConfirm = intent // Android doesn't let an app open screens from the background.
+            return
+        }
+        try {
+            activity.startActivity(intent)
+        } catch (e: ActivityNotFoundException) {
+            sink?.success(mapOf("type" to "update", "percent" to -1))
+        }
+    }
+
+    /** Downloads the update, checks it, then opens Android's installer (see AppUpdate). */
+    private fun startUpdate(url: String, result: MethodChannel.Result) {
+        updating = true
+        executor.execute {
+            try {
+                val apk = AppUpdate.download(app, url) { percent ->
+                    main.post { sink?.success(mapOf("type" to "update", "percent" to percent)) }
+                }
+                AppUpdate.problem(app, apk)?.let { throw UpdateProblem(it) }
+                main.post {
+                    updating = false
+                    showConfirm(AppUpdate.installIntent(app, apk))
+                    result.success(null)
+                }
+            } catch (e: UpdateProblem) {
+                main.post {
+                    updating = false
+                    result.error("UPDATE", e.message, null)
+                }
+            } catch (e: Exception) {
+                main.post {
+                    updating = false
+                    result.error("UPDATE", "Couldn't download the update. Check your internet and try again.", null)
+                }
+            }
+        }
+    }
+
     private fun background(result: MethodChannel.Result, work: () -> Any?) {
         executor.execute {
             try {
@@ -466,6 +515,7 @@ class YtdlBridge(private val activity: Activity, messenger: BinaryMessenger) {
         private const val PERMISSION_REQUEST = 4201
         private const val DELETE_REQUEST = 4202
         private const val PICK_VIDEO_REQUEST = 4203
+        private const val INSTALL_PERMISSION_REQUEST = 4204
         // Below this a download would most likely fail halfway (the file is written, then copied to Download/).
         private const val MIN_FREE_MB = 200
         // Title cut to 150 bytes: very long titles break some file systems.

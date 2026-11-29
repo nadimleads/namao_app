@@ -27,17 +27,17 @@ class DownloadButton extends StatelessWidget {
       excludeSemantics: true,
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 250),
-        height: 62,
+        height: 54,
         decoration: BoxDecoration(
           gradient: on ? AppTheme.accent : null,
           color: on ? null : scheme.surfaceContainerHighest,
-          borderRadius: BorderRadius.circular(22),
+          borderRadius: BorderRadius.circular(18),
           boxShadow: on
               ? [
                   BoxShadow(
                     color: AppTheme.accent.colors.first.withValues(alpha: 0.40),
-                    blurRadius: 24,
-                    offset: const Offset(0, 10),
+                    blurRadius: 18,
+                    offset: const Offset(0, 7),
                   ),
                 ]
               : null,
@@ -45,7 +45,7 @@ class DownloadButton extends StatelessWidget {
         child: Material(
           type: MaterialType.transparency,
           child: InkWell(
-            borderRadius: BorderRadius.circular(22),
+            borderRadius: BorderRadius.circular(18),
             onTap: onPressed,
             child: Row(
               mainAxisAlignment: MainAxisAlignment.center,

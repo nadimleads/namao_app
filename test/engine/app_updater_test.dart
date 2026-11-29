@@ -96,4 +96,31 @@ void main() {
     await u.install();
     expect(u.error, isNull);
   });
+
+  test('back in the app: asks GitHub again, but not more than every few minutes', () async {
+    final engine = FakeEngine.install();
+    var now = DateTime(2026, 11, 30, 10);
+    final updater = AppUpdater(currentVersion: '1.0.0', repo: 'nadimleads/namao_app', now: () => now);
+    addTearDown(updater.dispose);
+    int asked() => engine.calls.where((c) => c.method == 'latestRelease').length;
+
+    await updater.check(); // At start: nothing newer yet.
+    expect(updater.release, isNull);
+
+    // A release comes out while the app is in the background.
+    engine.release = {'tag': 'v1.0.1', 'apk': 'https://github.com/nadimleads/namao_app/releases/download/v1.0.1/a.apk'};
+    now = now.add(const Duration(minutes: 1));
+    await updater.checkAgain();
+    expect(asked(), 1, reason: 'asked a moment ago');
+
+    now = now.add(AppUpdater.recheckAfter);
+    await updater.checkAgain();
+    expect(asked(), 2);
+    expect(updater.release?.version, '1.0.1');
+
+    // Found: no more asking.
+    now = now.add(const Duration(hours: 1));
+    await updater.checkAgain();
+    expect(asked(), 2);
+  });
 }

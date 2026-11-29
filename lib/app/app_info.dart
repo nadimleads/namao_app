@@ -3,17 +3,18 @@ abstract final class AppInfo {
   static const name = 'Namao';
 
   /// Keep in step with `version:` in pubspec.yaml (a test checks this).
-  static const version = '1.0.1';
+  static const version = '1.0.2';
 
   static const tagline = 'Video and audio downloading app';
 
   static const developer = 'Nadim N Zubary';
   static const developerUrl = 'https://github.com/nadimleads';
 
-  /// The public repo whose GitHub releases the app updates itself from ("Update now" on the
-  /// home page). Until it is public and has a release with an APK attached, no update shows.
-  /// A release's tag is its version ("v1.1.0"), which must be higher than [version] here.
-  static const releaseRepo = 'nadimleads/namao_app';
+  /// The public repo whose GitHub releases the app updates itself from (the Update button in
+  /// the home page header). Until it is public and has a release with an APK attached, no update
+  /// shows. A release's tag is its version ("v1.1.0"), which must be higher than [version] here.
+  /// Only a test build points it elsewhere: `--dart-define=RELEASE_REPO=owner/name`.
+  static const releaseRepo = String.fromEnvironment('RELEASE_REPO', defaultValue: 'nadimleads/namao_app');
 
   /// Where the bug / idea form sends its email.
   static const supportEmail = 'nadim.rbssoft@gmail.com';

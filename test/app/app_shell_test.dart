@@ -61,6 +61,27 @@ void main() {
     expect(engine.callNames.where((c) => c == 'library'), hasLength(2));
   });
 
+  testWidgets("the phone's Back on another tab goes to Download first, then leaves", (tester) async {
+    FakeEngine.install();
+    final controller = DownloadController();
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(MaterialApp(theme: AppTheme.light, home: AppShell(controller: controller)));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byIcon(Icons.settings_outlined));
+    await tester.pumpAndSettle();
+    expect(find.byType(SettingsScreen), findsOneWidget);
+
+    // Back: handled inside the app, the Download tab shows again.
+    expect(await tester.binding.handlePopRoute(), isTrue);
+    await tester.pumpAndSettle();
+    final download = tester.widget<IndexedStack>(find.byType(IndexedStack).first);
+    expect(download.index, 0);
+
+    // Back on the Download tab: not handled, so Android closes the app as usual.
+    expect(await tester.binding.handlePopRoute(), isFalse);
+  });
+
   testWidgets('a shared link brings the Download tab back', (tester) async {
     final engine = FakeEngine.install();
     final controller = DownloadController();

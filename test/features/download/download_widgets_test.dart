@@ -15,7 +15,6 @@ import 'package:videodownloader/features/download/widgets/options_form.dart';
 import 'package:videodownloader/features/download/widgets/outcome_card.dart';
 import 'package:videodownloader/features/download/widgets/playlist_picker.dart';
 import 'package:videodownloader/features/download/widgets/progress_card.dart';
-import 'package:videodownloader/features/download/widgets/update_card.dart';
 import 'package:videodownloader/widgets/developer_credit.dart';
 
 import '../../support/fake_engine.dart';
@@ -212,15 +211,16 @@ void main() {
         });
       });
 
-      testWidgets('update card: only when a newer version is out; Update now, progress, Later', (tester) async {
+      testWidgets('header: a glowing Update button with the version, only when a newer one is out', (tester) async {
         final engine = FakeEngine.install();
         final updater = AppUpdater(currentVersion: '1.0.0', repo: 'nadimleads/namao_app');
         addTearDown(updater.dispose);
-        Widget card({bool busy = false}) => UpdateCard(updater: updater, busy: busy);
+        Widget header({bool busy = false}) => AppHeader(onAbout: () {}, updater: updater, busy: busy);
 
-        // Nothing out yet: no card, no room taken.
-        await show(tester, card(), brightness: brightness);
-        expect(find.text('Update available'), findsNothing);
+        // Nothing out yet: only the name and the About button.
+        await show(tester, header(), brightness: brightness);
+        expect(find.text('Update'), findsNothing);
+        expect(find.byTooltip('About the App'), findsOneWidget);
 
         engine
           ..release = {
@@ -231,33 +231,37 @@ void main() {
           ..installGate = Completer<void>();
         await updater.check();
         await tester.pumpAndSettle();
-        expect(find.text('Update available'), findsOneWidget);
-        expect(find.text('Namao 1.1.0 is ready'), findsOneWidget);
+        expect(find.text('Update'), findsOneWidget);
+        expect(find.text('v1.1.0'), findsOneWidget);
+        expect(find.bySemanticsLabel('Update to version 1.1.0'), findsOneWidget);
+        // Beside the About button, on its left.
+        expect(tester.getCenter(find.text('Update')).dx,
+            lessThan(tester.getCenter(find.byTooltip('About the App')).dx));
 
-        // While a download runs, installing would end it.
-        await show(tester, card(busy: true), brightness: brightness);
-        expect(find.text('You can update when this download finishes'), findsOneWidget);
-        expect(tester.widget<FilledButton>(find.byWidgetPredicate((w) => w is FilledButton)).enabled, isFalse);
-
-        await show(tester, card(), brightness: brightness);
-        await tester.tap(find.text('Update now'));
+        // While a download runs, installing would end it: it asks to wait.
+        await show(tester, header(busy: true), brightness: brightness);
+        await tester.tap(find.text('Update'));
         await tester.pump();
-        expect(find.text('Downloading the update…'), findsOneWidget);
+        expect(find.text('Finish or cancel the download first, then update.'), findsOneWidget);
+        expect(engine.calls.where((c) => c.method == 'installUpdate'), isEmpty);
+
+        // Tapped: it shows how far the download is.
+        await show(tester, header(), brightness: brightness);
+        await tester.tap(find.text('Update'));
+        await tester.pump();
+        expect(find.text('Updating'), findsOneWidget);
         engine.updateProgress(42);
         await tester.pump();
-        expect(find.text('Downloading the update… 42%'), findsOneWidget);
-        expect(find.byTooltip('Later'), findsNothing);
+        expect(find.text('42%'), findsOneWidget);
 
+        // Android's installer is open (or was closed): the button is back.
         engine.installGate!.complete();
         await tester.pumpAndSettle();
-        expect(find.text('Update now'), findsOneWidget);
-
-        await tester.tap(find.byTooltip('Later'));
-        await tester.pumpAndSettle();
-        expect(find.text('Update available'), findsNothing);
+        expect(find.text('Update'), findsOneWidget);
+        expect(find.text('v1.1.0'), findsOneWidget);
       });
 
-      testWidgets('update card: a failure in plain words, Try again and the release page', (tester) async {
+      testWidgets('header: a failed update in plain words, Try again and the release page', (tester) async {
         final engine = FakeEngine.install()
           ..release = {
             'tag': 'v1.1.0',
@@ -272,12 +276,21 @@ void main() {
         final updater = AppUpdater(currentVersion: '1.0.0', repo: 'nadimleads/namao_app');
         addTearDown(updater.dispose);
         await updater.check();
-        await show(tester, UpdateCard(updater: updater, busy: false), brightness: brightness);
-        await tester.tap(find.text('Update now'));
+        await show(tester, AppHeader(onAbout: () {}, updater: updater), brightness: brightness);
+        await tester.tap(find.text('Update'));
         await tester.pumpAndSettle();
+        expect(find.text("Couldn't update"), findsOneWidget);
         expect(find.textContaining('signed differently'), findsOneWidget);
-        expect(find.text('Try again'), findsOneWidget);
-        await tester.tap(find.text('Open the release page'));
+
+        // Try again asks again, and fails again the same way.
+        await tester.tap(find.text('Try again'));
+        await tester.pumpAndSettle();
+        expect(engine.calls.where((c) => c.method == 'installUpdate'), hasLength(2));
+        expect(find.text("Couldn't update"), findsOneWidget);
+
+        await tester.tap(find.text('Release page'));
+        await tester.pumpAndSettle();
+        expect(find.text("Couldn't update"), findsNothing);
         expect(engine.calls.last.method, 'openUrl');
         expect(engine.calls.last.arguments, {'url': 'https://github.com/nadimleads/namao_app/releases/tag/v1.1.0'});
       });
@@ -396,7 +409,7 @@ void main() {
 
         await card(JobOutcome(files: [for (var i = 1; i <= 8; i++) 'List/00$i - Video.mp4'], error: 'Video unavailable'));
         expect(find.text('Saved 8 · some videos failed'), findsOneWidget);
-        expect(find.text('…and 3 more'), findsOneWidget);
+        expect(find.text('…and 6 more'), findsOneWidget);
 
         await card(JobOutcome(files: [], error: '[youtube] abc: This video is unavailable ' * 4));
         expect(find.text("This video isn't available"), findsOneWidget);
