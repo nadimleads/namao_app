@@ -84,7 +84,7 @@ void main() {
     expect(await tester.binding.handlePopRoute(), isFalse);
   });
 
-  testWidgets('☰ opens the side menu; its rows work; Back closes it first', (tester) async {
+  testWidgets('the logo opens the side menu; its rows work; Back closes it first', (tester) async {
     final engine = FakeEngine.install()
       ..release = {'tag': 'v1.0.2', 'apk': 'https://github.com/x/y/releases/download/v1.0.2/a.apk'};
     final controller = DownloadController();
@@ -98,7 +98,7 @@ void main() {
     await tester.pumpAndSettle();
 
     Future<void> openMenu() async {
-      await tester.tap(find.byTooltip('Menu'));
+      await tester.tap(find.byTooltip('Open the menu'));
       await tester.pumpAndSettle();
     }
 

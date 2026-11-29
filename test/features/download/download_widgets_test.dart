@@ -15,6 +15,7 @@ import 'package:videodownloader/features/download/widgets/options_form.dart';
 import 'package:videodownloader/features/download/widgets/outcome_card.dart';
 import 'package:videodownloader/features/download/widgets/playlist_picker.dart';
 import 'package:videodownloader/features/download/widgets/progress_card.dart';
+import 'package:videodownloader/widgets/app_logo.dart';
 import 'package:videodownloader/widgets/developer_credit.dart';
 
 import '../../support/fake_engine.dart';
@@ -342,10 +343,11 @@ void main() {
         await show(tester, AppHeader(onMenu: () => menu++, onAbout: () => opened++), brightness: brightness);
         await tester.tap(find.byTooltip('About the App'));
         expect(opened, 1);
-        // ☰ sits on the left, before the logo and the name.
-        expect(tester.getCenter(find.byTooltip('Menu')).dx, lessThan(tester.getCenter(find.text('Namao')).dx));
-        await tester.tap(find.byTooltip('Menu'));
-        expect(menu, 1);
+        // No ☰ button: the logo (and the name next to it) open the menu.
+        expect(find.byIcon(Icons.menu_rounded), findsNothing);
+        await tester.tap(find.byType(AppLogo));
+        await tester.tap(find.text('Namao'));
+        expect(menu, 2);
       });
 
       testWidgets('developer credit fits on a small phone', (tester) async {
