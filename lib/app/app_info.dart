@@ -3,7 +3,7 @@ abstract final class AppInfo {
   static const name = 'Namao';
 
   /// Keep in step with `version:` in pubspec.yaml (a test checks this).
-  static const version = '1.0.0';
+  static const version = '1.0.1';
 
   static const tagline = 'Video and audio downloading app';
 
