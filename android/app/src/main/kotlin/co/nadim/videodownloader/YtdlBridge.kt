@@ -13,6 +13,7 @@ import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import com.yausername.youtubedl_android.YoutubeDL
+import com.yausername.youtubedl_android.YoutubeDLException
 import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.EventChannel
 import io.flutter.plugin.common.MethodCall
@@ -28,6 +29,8 @@ import java.util.concurrent.Executors
  *   update()                        -> {"status": "DONE"|"ALREADY_UP_TO_DATE", "version": String?}
  *   start(id, url, options, output, keepFinished, meta)
  *                                   -> null; the result comes as a "done" event
+ *   playlist(url)                   -> {"title", "entries": [{"title", "duration": seconds?}]};
+ *                                      the playlist's videos in order, nothing is downloaded
  *   current()                       -> {"job": {...}?, "finished": {done event}?}
  *   clearFinished(id)               -> null; the screen has shown that result
  *   cancel(id)                      -> Boolean
@@ -41,6 +44,9 @@ import java.util.concurrent.Executors
  *   openUrl(url)                    -> null; https links only, opens the browser
  *   sendEmail(to, subject, body)    -> null; opens the email app with the message filled in
  *   shareApp()                      -> null; shares this app's APK
+ *   latestRelease(repo)             -> {"tag", "notes", "apk", "size", "page"}?; the app's newest GitHub release
+ *   installUpdate(url)              -> null once Android's installer is open; sends {"type": "update",
+ *                                      "percent"} events while the APK downloads
  *
  * Events (channel "co.nadim.videodownloader/progress"): see DownloadRunner, plus
  *   {"type": "shared", "text"} when another app shares a link while the screen is open.
@@ -67,6 +73,9 @@ class YtdlBridge(private val activity: Activity, messenger: BinaryMessenger) {
 
     /** Text shared into the app before the screen was ready to take it. */
     private var pendingShare: String? = null
+
+    /** An app update is being downloaded. Main thread only. */
+    private var updating = false
 
     init {
         methods.setMethodCallHandler(::onMethodCall)
@@ -172,6 +181,25 @@ class YtdlBridge(private val activity: Activity, messenger: BinaryMessenger) {
                 }
             }
 
+            // The videos of a playlist, for ticking the ones to download.
+            "playlist" -> {
+                val url = call.argument<String>("url")
+                if (url.isNullOrBlank()) {
+                    result.error("BAD_ARGS", "url is required", null)
+                    return
+                }
+                executor.execute {
+                    try {
+                        val list = Engine.playlist(app, url)
+                        main.post { result.success(list) }
+                    } catch (e: YoutubeDLException) {
+                        main.post { result.error("YTDLP", DownloadRunner.shortError(e.message), null) }
+                    } catch (e: Throwable) {
+                        main.post { result.error("ERROR", DownloadRunner.describe(e), null) }
+                    }
+                }
+            }
+
             "current" -> result.success(DownloadRunner.snapshot())
 
             "clearFinished" -> {
@@ -254,6 +282,62 @@ class YtdlBridge(private val activity: Activity, messenger: BinaryMessenger) {
             }
 
             "deleteFile" -> deleteFile(Uri.parse(call.argument<String>("uri")), result)
+
+            // The newest release of the app itself on GitHub.
+            "latestRelease" -> {
+                val repo = call.argument<String>("repo") ?: ""
+                if (!Regex("[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+").matches(repo)) {
+                    result.error("BAD_ARGS", "repo must be owner/name", null)
+                    return
+                }
+                background(result) { AppUpdate.latest(repo) }
+            }
+
+            // Download the new version of the app, then open Android's installer.
+            "installUpdate" -> {
+                val url = call.argument<String>("url") ?: ""
+                if (!url.startsWith("https://github.com/")) {
+                    result.error("BAD_ARGS", "Only GitHub links", null)
+                    return
+                }
+                // Installing replaces the app, which would end a running download.
+                if (DownloadRunner.current != null || updating) {
+                    result.error("BUSY", "Wait for the download to finish", null)
+                    return
+                }
+                updating = true
+                executor.execute {
+                    try {
+                        val apk = AppUpdate.download(app, url) { percent ->
+                            main.post { sink?.success(mapOf("type" to "update", "percent" to percent)) }
+                        }
+                        val problem = AppUpdate.problem(app, apk)
+                        main.post {
+                            updating = false
+                            if (problem != null) {
+                                result.error("UPDATE", problem, null)
+                            } else {
+                                try {
+                                    activity.startActivity(AppUpdate.installIntent(app, apk))
+                                    result.success(null)
+                                } catch (e: ActivityNotFoundException) {
+                                    result.error("UPDATE", "This phone can't open Android's installer", null)
+                                }
+                            }
+                        }
+                    } catch (e: UpdateProblem) {
+                        main.post {
+                            updating = false
+                            result.error("UPDATE", e.message, null)
+                        }
+                    } catch (e: Exception) {
+                        main.post {
+                            updating = false
+                            result.error("UPDATE", "Couldn't download the update. Check your internet and try again.", null)
+                        }
+                    }
+                }
+            }
 
             else -> result.notImplemented()
         }

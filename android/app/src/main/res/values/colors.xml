@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- The app's page colour (ColorScheme.surface in lib/app_theme.dart). Keep them the same. -->
-    <color name="splash_bg">#FFF8F7</color>
+    <color name="splash_bg">#F3F5F8</color>
 </resources>

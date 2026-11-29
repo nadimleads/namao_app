@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:videodownloader/app/floating_nav_bar.dart';
+import 'package:videodownloader/engine/app_updater.dart';
 import 'package:videodownloader/engine/download_controller.dart';
 import 'package:videodownloader/features/download/download_screen.dart';
 import 'package:videodownloader/features/files/files_screen.dart';
@@ -13,9 +14,12 @@ import 'package:videodownloader/features/settings/settings_screen.dart';
 /// So the app starts with only the Download page, and the saved files aren't read until
 /// someone looks at them.
 class AppShell extends StatefulWidget {
-  const AppShell({super.key, required this.controller});
+  const AppShell({super.key, required this.controller, this.updater});
 
   final DownloadController controller;
+
+  /// Newer versions of the app itself, offered on the home page.
+  final AppUpdater? updater;
 
   @override
   State<AppShell> createState() => _AppShellState();
@@ -53,8 +57,8 @@ class _AppShellState extends State<AppShell> {
     );
   }
 
-  /// "Convert a video to audio" in Downloaded Files: pick a video, then show its progress
-  /// on the Download tab, where the progress card and the result live.
+  /// "Convert a video to audio" on the home page: pick a video on the phone; its progress
+  /// and result then show there, like a download's.
   Future<void> _convert() async {
     if (_c.job != null) {
       _snack('Wait for the download to finish first');
@@ -104,9 +108,14 @@ class _AppShellState extends State<AppShell> {
         body: IndexedStack(
           index: _tab,
           children: [
-            DownloadScreen(controller: _c, onAbout: _openAbout),
+            DownloadScreen(
+              controller: _c,
+              updater: widget.updater,
+              onAbout: _openAbout,
+              onConvert: _convert,
+            ),
             if (_opened.contains(1))
-              FilesScreen(controller: _c, onConvert: _convert)
+              FilesScreen(controller: _c)
             else
               const SizedBox.shrink(),
             if (_opened.contains(2))

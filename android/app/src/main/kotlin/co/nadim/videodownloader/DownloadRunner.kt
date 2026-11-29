@@ -32,8 +32,9 @@ object Engine {
         // Leftovers from a download that was interrupted (phone died, app killed).
         // Safe here: this runs once per process, before any download in it.
         tempRoot(app).deleteRecursively()
-        // The APK copy made by "Share app".
+        // The APK copy made by "Share app", and a downloaded app update.
         File(app.cacheDir, "share").deleteRecursively()
+        AppUpdate.cleanUp(app)
         initialized = true
     }
 
@@ -76,8 +77,12 @@ object Engine {
             .edit().putString(NIGHTLY_SINCE, failedStable).apply()
     }
 
-    private fun update(app: Context, channel: YoutubeDL.UpdateChannel): Boolean =
+    private fun update(app: Context, channel: YoutubeDL.UpdateChannel): Boolean = synchronized(swapLock) {
         YoutubeDL.updateYoutubeDL(app, channel) == YoutubeDL.UpdateStatus.DONE
+    }
+
+    /** An update replaces yt-dlp's files, so reading a playlist waits for it, and the other way round. */
+    private val swapLock = Any()
 
     /** The newest stable yt-dlp, asked from GitHub; null when it can't be reached. */
     private fun latestStableVersion(): String? = try {
@@ -94,6 +99,45 @@ object Engine {
     } catch (e: Exception) {
         null
     }
+
+    // --- A playlist's videos ---------------------------------------------------------------
+
+    /**
+     * The videos of the playlist at [url], for ticking the ones to save. Only the list is read
+     * (yt-dlp's --flat-playlist): no video is opened or downloaded, so even a long playlist
+     * takes only a few seconds. An entry's place in the list is its position in the playlist,
+     * the number --playlist-items counts with. A link that turns out to be one video gives a
+     * list of one.
+     *
+     *   {"title": String, "entries": [{"title": String, "duration": seconds or null}]}
+     */
+    fun playlist(context: Context, url: String): Map<String, Any?> {
+        ensureInit(context)
+        val request = YoutubeDLRequest(url).apply {
+            addOption("--flat-playlist")
+            // A link to a video in a playlist means the playlist here, as it does for the download.
+            addOption("--yes-playlist")
+            addOption("--dump-single-json")
+        }
+        val out = synchronized(swapLock) { YoutubeDL.execute(request).out }
+        val json = JSONObject(out.substring(out.indexOf('{').coerceAtLeast(0)))
+        val entries = json.optJSONArray("entries")
+        val list = if (entries == null) {
+            listOf(entry(json))
+        } else {
+            // An entry yt-dlp couldn't read still takes its place, so the numbers stay right.
+            List(entries.length()) { i -> entry(entries.optJSONObject(i) ?: JSONObject()) }
+        }
+        return mapOf("title" to json.text("title"), "entries" to list)
+    }
+
+    private fun entry(e: JSONObject): Map<String, Any?> = mapOf(
+        "title" to e.text("title"),
+        "duration" to e.optDouble("duration").takeIf { !it.isNaN() && it > 0 },
+    )
+
+    /** Android's optString turns a JSON null into the word "null"; this gives "" instead. */
+    private fun JSONObject.text(name: String) = if (isNull(name)) "" else optString(name)
 }
 
 /**
@@ -543,7 +587,7 @@ object DownloadRunner {
             .replaceFirst(Regex("""^\d{3} - """), "")
 
     /** yt-dlp's stderr is long; keep the last ERROR line, which is the useful one. */
-    private fun shortError(stderr: String?): String {
+    fun shortError(stderr: String?): String {
         val lines = stderr.orEmpty().lines().map { it.trim() }.filter { it.isNotEmpty() }
         return lines.lastOrNull { it.startsWith("ERROR:") }?.removePrefix("ERROR:")?.trim()
             ?: lines.lastOrNull()

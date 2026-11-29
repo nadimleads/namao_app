@@ -3,13 +3,17 @@ import 'package:videodownloader/app/app_info.dart';
 import 'package:videodownloader/app/app_shell.dart';
 import 'package:videodownloader/app/app_theme.dart';
 import 'package:videodownloader/app/intro_splash.dart';
+import 'package:videodownloader/engine/app_updater.dart';
 import 'package:videodownloader/engine/download_controller.dart';
 
 /// The app itself: its name, the light and dark themes, and the first page.
 class NamaoApp extends StatelessWidget {
-  const NamaoApp({super.key, required this.controller});
+  const NamaoApp({super.key, required this.controller, this.updater});
 
   final DownloadController controller;
+
+  /// Newer versions of the app itself; without it no update is offered.
+  final AppUpdater? updater;
 
   @override
   Widget build(BuildContext context) {
@@ -27,7 +31,7 @@ class NamaoApp extends StatelessWidget {
           color: Theme.of(context).colorScheme.surface,
           child: SafeArea(child: child ?? const SizedBox.shrink()),
         ),
-        home: IntroSplash(child: AppShell(controller: controller)),
+        home: IntroSplash(child: AppShell(controller: controller, updater: updater)),
       ),
     );
   }

@@ -1,17 +1,53 @@
 import 'package:flutter/services.dart';
 
-/// Something from the Android side: a [YtdlProgress], a [YtdlDone] or a [YtdlShared].
+/// Something from the Android side: a [YtdlProgress], a [YtdlDone], a [YtdlShared] or a
+/// [YtdlUpdateProgress].
 sealed class YtdlEvent {
   YtdlEvent(this.id);
 
-  /// The download it belongs to ('' for [YtdlShared]).
+  /// The download it belongs to ('' for [YtdlShared] and [YtdlUpdateProgress]).
   final String id;
 
   static YtdlEvent parse(Map<String, Object?> m) => switch (m['type']) {
         'shared' => YtdlShared((m['text'] as String?) ?? ''),
         'done' => YtdlDone(m['id'] as String, YtdlResult.fromMap(m)),
+        'update' => YtdlUpdateProgress((m['percent'] as num?)?.toInt() ?? -1),
         _ => YtdlProgress.fromMap(m),
       };
+}
+
+/// How far the download of a new version of the app has got: 0-100, or -1 when its size
+/// isn't known.
+class YtdlUpdateProgress extends YtdlEvent {
+  YtdlUpdateProgress(this.percent) : super('');
+
+  final int percent;
+}
+
+/// The newest release of the app on GitHub, with its APK.
+class AppRelease {
+  AppRelease({required this.version, required this.apkUrl, this.notes = '', this.size = 0, this.page = ''});
+
+  factory AppRelease.fromMap(Map<String, Object?> m) => AppRelease(
+        version: ((m['tag'] as String?) ?? '').trim().replaceFirst(RegExp('^[vV]'), ''),
+        apkUrl: (m['apk'] as String?) ?? '',
+        notes: (m['notes'] as String?) ?? '',
+        size: (m['size'] as num?)?.toInt() ?? 0,
+        page: (m['page'] as String?) ?? '',
+      );
+
+  /// "1.1.0": the release's tag ("v1.1.0") without its v.
+  final String version;
+  final String apkUrl;
+
+  /// What the release says about itself.
+  final String notes;
+
+  /// The APK's size in bytes (0 when not known).
+  final int size;
+
+  /// The release's page on GitHub.
+  final String page;
 }
 
 /// Where the download stands, sent with every line yt-dlp prints.
@@ -98,6 +134,47 @@ class YtdlRunning {
   final String url;
   final Map<String, Object?> meta;
   final bool cancelling;
+}
+
+/// A playlist's videos, read without downloading any of them (for picking some).
+class PlaylistInfo {
+  PlaylistInfo(this.title, this.entries);
+
+  factory PlaylistInfo.fromMap(Map<String, Object?> m) {
+    final raw = m['entries'] as List? ?? const [];
+    return PlaylistInfo((m['title'] as String?) ?? '', [
+      for (var i = 0; i < raw.length; i++)
+        PlaylistEntry.fromMap(i + 1, Map<String, Object?>.from(raw[i] as Map)),
+    ]);
+  }
+
+  /// The playlist's name ('' when the site doesn't give one).
+  final String title;
+
+  /// In playlist order.
+  final List<PlaylistEntry> entries;
+}
+
+/// One video of a [PlaylistInfo].
+class PlaylistEntry {
+  const PlaylistEntry(this.position, this.title, {this.duration});
+
+  factory PlaylistEntry.fromMap(int position, Map<String, Object?> m) {
+    final seconds = (m['duration'] as num?)?.toDouble();
+    return PlaylistEntry(
+      position,
+      (m['title'] as String?) ?? '',
+      duration: seconds == null || seconds <= 0 ? null : Duration(milliseconds: (seconds * 1000).round()),
+    );
+  }
+
+  /// Its place in the playlist, from 1: the number the download picks it by, and the one
+  /// its file name starts with ("005 - …").
+  final int position;
+
+  /// '' when the site didn't say.
+  final String title;
+  final Duration? duration;
 }
 
 /// A file in Download/Video Downloader/ (or one of its playlist folders).
@@ -194,6 +271,10 @@ class Ytdl {
         'meta': meta,
       }, (_) {});
 
+  /// The videos of the playlist at [url], by name and length. Nothing is downloaded.
+  static Future<PlaylistInfo> playlist(String url) =>
+      _call('playlist', {'url': url}, PlaylistInfo.fromMap);
+
   /// Lets the user pick a video on the phone and starts making an MP3 from it, under [id].
   /// Returns the video's file name, or null when the user backed out of the picker.
   /// Progress and the result arrive on [events], as for a download.
@@ -232,6 +313,15 @@ class Ytdl {
 
   static Future<void> setSetting(String key, String value) =>
       _invoke('setSetting', {'key': key, 'value': value});
+
+  /// The newest release of the app in the GitHub repo [repo] ("owner/name"), or null when it
+  /// has none with an APK (or the repo is still private).
+  static Future<AppRelease?> latestRelease(String repo) =>
+      _call('latestRelease', {'repo': repo}, (m) => m.isEmpty ? null : AppRelease.fromMap(m));
+
+  /// Downloads the new version at [apkUrl] and opens Android's installer; returns once it is
+  /// open (the person taps Install there). Progress arrives on [events] as [YtdlUpdateProgress].
+  static Future<void> installUpdate(String apkUrl) => _call('installUpdate', {'url': apkUrl}, (_) {});
 
   /// Opens a web page in the phone's browser.
   static Future<void> openUrl(String url) => _call('openUrl', {'url': url}, (_) {});

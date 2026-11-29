@@ -94,6 +94,16 @@ void main() {
       expect(const DownloadOptions(playlist: true).summary, endsWith('whole playlist'));
     });
 
+    test('ticked videos become a short list, and back', () {
+      expect(DownloadOptions.positionsText({7, 1, 2, 3}), '1-3,7');
+      expect(DownloadOptions.positionsText([5]), '5');
+      expect(DownloadOptions.positionsText({20, 4, 5, 9, 10, 11}), '4-5,9-11,20');
+      final o = const DownloadOptions().withPlaylistItems(DownloadOptions.positionsText({7, 1, 2, 3}));
+      expect(o.playlistPositions, {1, 2, 3, 7});
+      expect(o.toArgs(), containsAllInOrder(['--playlist-items', '1:3,7']));
+      expect(const DownloadOptions(playlist: true).playlistPositions, isEmpty);
+    });
+
     test('the list goes away when it is no longer a playlist download', () {
       final o = const DownloadOptions().withPlaylistItems('5-7');
       expect(o.copyWith(playlist: false).playlistItems, isNull);

@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:videodownloader/engine/download_controller.dart';
 import 'package:videodownloader/engine/download_options.dart';
+import 'package:videodownloader/engine/ytdl.dart';
 
 import '../support/fake_engine.dart';
 
@@ -131,6 +132,50 @@ void main() {
     expect(c.version, '2026.11.12.233015');
     expect(c.engineMessage, 'Engine 2026.11.12.233015');
     expect(c.canDownload, isTrue);
+  });
+
+  group('the videos of a playlist', () {
+    const url = 'https://www.youtube.com/playlist?list=PL1';
+    int asked(FakeEngine engine) => engine.callNames.where((m) => m == 'playlist').length;
+
+    test('are read once per link', () async {
+      final engine = FakeEngine.install();
+      final c = await start(engine);
+      final list = await c.playlist(url);
+      expect(list.title, 'Road trip');
+      expect([for (final e in list.entries) e.position], [1, 2, 3]);
+      expect(list.entries[1].title, 'The long drive');
+      expect(list.entries[1].duration, const Duration(seconds: 3725));
+      expect(list.entries[2].duration, isNull);
+
+      // Opening the popup again: no second reading.
+      await c.playlist(url);
+      expect(asked(engine), 1);
+
+      await c.playlist('https://www.youtube.com/playlist?list=PL2');
+      expect(asked(engine), 2);
+      expect(engine.calls.last.arguments, {'url': 'https://www.youtube.com/playlist?list=PL2'});
+    });
+
+    test('a failed reading is tried again next time', () async {
+      final engine = FakeEngine.install()
+        ..playlistError = PlatformException(code: 'YTDLP', message: 'Unable to download webpage');
+      final c = await start(engine);
+      await expectLater(c.playlist(url), throwsA(isA<YtdlException>()));
+      engine.playlistError = null;
+      expect((await c.playlist(url)).entries, hasLength(3));
+      expect(asked(engine), 2);
+    });
+
+    test('wait for the Engine to start and update first', () async {
+      final engine = FakeEngine.install();
+      final c = DownloadController();
+      addTearDown(c.dispose);
+      // Asked right away, while the Engine is still starting.
+      final list = await c.playlist(url);
+      expect(list.entries, hasLength(3));
+      expect(engine.callNames, containsAllInOrder(['init', 'update', 'playlist']));
+    });
   });
 
   group('convert a video from the phone to audio', () {

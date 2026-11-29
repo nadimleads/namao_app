@@ -10,6 +10,11 @@ abstract final class AppInfo {
   static const developer = 'Nadim N Zubary';
   static const developerUrl = 'https://github.com/nadimleads';
 
+  /// The public repo whose GitHub releases the app updates itself from ("Update now" on the
+  /// home page). Until it is public and has a release with an APK attached, no update shows.
+  /// A release's tag is its version ("v1.1.0"), which must be higher than [version] here.
+  static const releaseRepo = 'nadimleads/namao_app';
+
   /// Where the bug / idea form sends its email.
   static const supportEmail = 'nadim.rbssoft@gmail.com';
 

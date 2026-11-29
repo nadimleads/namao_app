@@ -92,67 +92,52 @@ class OptionsForm extends StatelessWidget {
 }
 
 /// Asked on the main page, and only when the link belongs to a playlist: this video,
-/// the whole playlist, or some of its videos ("5-7", "2,5,9").
-class PlaylistChoice extends StatefulWidget {
+/// the whole playlist, or some of its videos, ticked by name in a popup ([onPick]).
+class PlaylistChoice extends StatelessWidget {
   const PlaylistChoice({
     super.key,
     required this.options,
     required this.linkKind,
     required this.onChanged,
+    required this.onPick,
   });
 
   final DownloadOptions options;
   final LinkKind linkKind;
   final ValueChanged<DownloadOptions> onChanged;
 
-  @override
-  State<PlaylistChoice> createState() => _PlaylistChoiceState();
-}
-
-enum _Scope { one, all, some }
-
-class _PlaylistChoiceState extends State<PlaylistChoice> {
-  late final _items = TextEditingController(
-    text: widget.options.playlistItems ?? '',
-  );
-
-  DownloadOptions get _options => widget.options;
+  /// "Pick videos" was tapped, or the row of picked videos (to change them): open the popup.
+  final VoidCallback onPick;
 
   /// A link to a playlist itself has no "this video" to fall back on.
-  bool get _playlistOnly => widget.linkKind == LinkKind.playlistOnly;
+  bool get _playlistOnly => linkKind == LinkKind.playlistOnly;
 
-  _Scope get _scope => switch (_options) {
+  _Scope get _scope => switch (options) {
     DownloadOptions(playlist: false) when !_playlistOnly => _Scope.one,
     DownloadOptions(playlistItems: null) => _Scope.all,
     _ => _Scope.some,
   };
 
-  @override
-  void dispose() {
-    _items.dispose();
-    super.dispose();
-  }
-
   void _choose(_Scope scope) {
     HapticFeedback.selectionClick();
-    widget.onChanged(switch (scope) {
-      _Scope.one => _options.copyWith(playlist: false),
-      _Scope.all => _options.withPlaylistItems(null),
-      _Scope.some => _options.withPlaylistItems(_items.text),
-    });
+    switch (scope) {
+      case _Scope.one:
+        onChanged(options.copyWith(playlist: false));
+      case _Scope.all:
+        onChanged(options.withPlaylistItems(null));
+      case _Scope.some:
+        // Only becomes the choice once videos are ticked in the popup.
+        onPick();
+    }
   }
 
   @override
   Widget build(BuildContext context) {
-    if (widget.linkKind != LinkKind.videoInPlaylist && !_playlistOnly) {
+    if (linkKind != LinkKind.videoInPlaylist && !_playlistOnly) {
       return const SizedBox(width: double.infinity);
     }
     final scheme = Theme.of(context).colorScheme;
-    final text = Theme.of(context).textTheme;
-    final typed = _options.playlistItems;
-    final parsed = typed == null
-        ? null
-        : DownloadOptions.parsePlaylistItems(typed);
+    final picked = options.playlistPositions.length;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -179,55 +164,15 @@ class _PlaylistChoiceState extends State<PlaylistChoice> {
               ? const SizedBox(width: double.infinity)
               : Padding(
                   padding: const EdgeInsets.only(top: 12),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      TextField(
-                        controller: _items,
-                        // Digits, commas, dashes and spaces are all that can mean anything here.
-                        inputFormatters: [
-                          FilteringTextInputFormatter.allow(
-                            RegExp(r'[0-9,\- ]'),
-                          ),
-                        ],
-                        keyboardType: TextInputType.text,
-                        autocorrect: false,
-                        enableSuggestions: false,
-                        maxLines: 1,
-                        onChanged: (t) =>
-                            widget.onChanged(_options.withPlaylistItems(t)),
-                        decoration: InputDecoration(
-                          labelText: 'Which videos?',
-                          hintText: '5-7 or 2,5,9',
-                          filled: true,
-                          fillColor: scheme.surfaceContainerHigh,
-                          prefixIcon: const Icon(
-                            Icons.format_list_numbered_rounded,
-                          ),
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(18),
-                            borderSide: BorderSide.none,
-                          ),
-                        ),
-                      ),
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(6, 6, 6, 0),
-                        child: Text(
-                          parsed != null
-                              ? 'Their numbers in the playlist. A dash means "from … to …".'
-                              : (typed ?? '').trim().isEmpty
-                              ? 'Type their numbers in the playlist: 5-7 means videos 5 to 7.'
-                              : "That doesn't read as a list. Try 5-7 or 2,5,9.",
-                          style: text.bodySmall?.copyWith(
-                            color:
-                                parsed == null &&
-                                    (typed ?? '').trim().isNotEmpty
-                                ? scheme.error
-                                : scheme.onSurfaceVariant,
-                          ),
-                        ),
-                      ),
-                    ],
+                  child: InfoTile(
+                    icon: Icons.checklist_rounded,
+                    title: picked == 1 ? '1 video picked' : '$picked videos picked',
+                    subtitle: 'Tap to change which ones',
+                    trailing: Icon(
+                      Icons.chevron_right_rounded,
+                      color: scheme.onSurfaceVariant,
+                    ),
+                    onTap: onPick,
                   ),
                 ),
         ),
@@ -236,6 +181,8 @@ class _PlaylistChoiceState extends State<PlaylistChoice> {
     );
   }
 }
+
+enum _Scope { one, all, some }
 
 class _FormatCard extends StatelessWidget {
   const _FormatCard({

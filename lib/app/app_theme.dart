@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:videodownloader/engine/ytdl.dart';
 
-/// The app's look: one red-to-orange accent, soft rounded surfaces, light and dark.
+/// The app's look: one red-to-orange accent on calm surfaces (neutral grey and white in
+/// light, warm dark in dark), soft rounded shapes.
 class AppTheme {
   AppTheme._();
 
@@ -26,20 +27,8 @@ class AppTheme {
 
   static ThemeData _build(Brightness brightness) {
     final dark = brightness == Brightness.dark;
-    // The generated reds come out brownish, so the main ones are set by hand to match the accent.
-    final scheme =
-        ColorScheme.fromSeed(seedColor: _seed, brightness: brightness).copyWith(
-          // Same as @color/splash_bg in android/app/src/main/res, so the splash blends into the app.
-          surface: dark ? const Color(0xFF1A1113) : const Color(0xFFFFF8F7),
-          primary: dark ? const Color(0xFFFF6B81) : const Color(0xFFE8334F),
-          onPrimary: dark ? const Color(0xFF3F000C) : Colors.white,
-          primaryContainer: dark
-              ? const Color(0xFF5A1624)
-              : const Color(0xFFFFE1E5),
-          onPrimaryContainer: dark
-              ? const Color(0xFFFFDADF)
-              : const Color(0xFF5C0A1A),
-        );
+    final seeded = ColorScheme.fromSeed(seedColor: _seed, brightness: brightness);
+    final scheme = dark ? _darkScheme(seeded) : _lightScheme(seeded);
     final base = ThemeData(colorScheme: scheme, brightness: brightness);
     return base.copyWith(
       scaffoldBackgroundColor: scheme.surface,
@@ -69,6 +58,49 @@ class AppTheme {
       splashFactory: InkSparkle.splashFactory,
     );
   }
+
+  /// Dark keeps the colours Flutter works out from the red seed (a warm, wine-dark page);
+  /// only the main reds are set by hand, because the generated ones come out brownish.
+  static ColorScheme _darkScheme(ColorScheme seeded) => seeded.copyWith(
+    // Same as @color/splash_bg (values-night) in android/app/src/main/res, so the splash blends into the app.
+    surface: const Color(0xFF1A1113),
+    primary: const Color(0xFFFF6B81),
+    onPrimary: const Color(0xFF3F000C),
+    primaryContainer: const Color(0xFF5A1624),
+    onPrimaryContainer: const Color(0xFFFFDADF),
+  );
+
+  /// Light is neutral on purpose: a cool grey page with white cards and dark ink text.
+  /// The red seed tinted every surface pink, which made the whole app look pink; now the
+  /// red-to-orange accent shows only where it is meant to (logo, link card, Download button,
+  /// what is selected), and everything else stays out of its way.
+  static ColorScheme _lightScheme(ColorScheme seeded) => seeded.copyWith(
+    // Same as @color/splash_bg (values) in android/app/src/main/res, so the splash blends into the app.
+    surface: const Color(0xFFF3F5F8),
+    surfaceBright: Colors.white,
+    surfaceDim: const Color(0xFFDDE1E7),
+    surfaceContainerLowest: Colors.white,
+    surfaceContainerLow: Colors.white,
+    surfaceContainer: Colors.white,
+    surfaceContainerHigh: Colors.white,
+    surfaceContainerHighest: const Color(0xFFE9EDF2),
+    surfaceTint: Colors.transparent,
+    onSurface: const Color(0xFF14181F),
+    onSurfaceVariant: const Color(0xFF5A6472),
+    outline: const Color(0xFF8A94A3),
+    outlineVariant: const Color(0xFFD5DAE1),
+    inverseSurface: const Color(0xFF242A33),
+    onInverseSurface: const Color(0xFFF1F3F6),
+    primary: const Color(0xFFE8334F),
+    onPrimary: Colors.white,
+    // What is selected gets a red outline and a red icon; its background stays a quiet grey.
+    primaryContainer: const Color(0xFFEEF1F5),
+    onPrimaryContainer: const Color(0xFF14181F),
+    secondary: const Color(0xFF4A5565),
+    onSecondary: Colors.white,
+    secondaryContainer: const Color(0xFFE6EBF2),
+    onSecondaryContainer: const Color(0xFF1C2530),
+  );
 }
 
 /// Light, dark, or follow the phone. Chosen in Settings and remembered.

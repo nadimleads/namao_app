@@ -22,13 +22,44 @@ class DownloadOptions {
   /// The playlist instead of only this video.
   final bool playlist;
 
-  /// Which videos of the playlist, as the user typed it ("5-7", "2,5,9"). Null means all
-  /// of them. Only used with [playlist]; it may be empty or wrong while being typed, see
-  /// [playlistItemsOk].
+  /// Which videos of the playlist, by their place in it ("1-3,7"; made by [positionsText]
+  /// from the ones ticked in the "Pick videos" popup). Null means all of them. Only used
+  /// with [playlist]; see [playlistItemsOk].
   final String? playlistItems;
 
-  /// True when the whole playlist is wanted, or the typed list of videos can be used.
+  /// True when the whole playlist is wanted, or the list of videos can be used.
   bool get playlistItemsOk => playlistItems == null || parsePlaylistItems(playlistItems!) != null;
+
+  /// The places in the playlist of the picked videos ("1-3,7" → {1, 2, 3, 7}); empty when
+  /// the whole playlist is wanted.
+  Set<int> get playlistPositions {
+    final items = playlistItems == null ? null : parsePlaylistItems(playlistItems!);
+    if (items == null) return {};
+    final out = <int>{};
+    for (final part in items.split(',')) {
+      final ends = part.split(':'); // "5" or "5:7"
+      for (var n = int.parse(ends.first); n <= int.parse(ends.last); n++) {
+        out.add(n);
+      }
+    }
+    return out;
+  }
+
+  /// Picked places in the playlist as a short list for [playlistItems]: {7, 1, 2, 3} → "1-3,7".
+  static String positionsText(Iterable<int> positions) {
+    final sorted = positions.toSet().toList()..sort();
+    final out = <String>[];
+    var i = 0;
+    while (i < sorted.length) {
+      var j = i;
+      while (j + 1 < sorted.length && sorted[j + 1] == sorted[j] + 1) {
+        j++;
+      }
+      out.add(j == i ? '${sorted[i]}' : '${sorted[i]}-${sorted[j]}');
+      i = j + 1;
+    }
+    return out.join(',');
+  }
 
   /// Turns what the user typed into yt-dlp's `--playlist-items` value: "5-7, 9" → "5:7,9".
   /// Numbers are positions in the playlist, starting at 1; commas or spaces separate them
@@ -65,7 +96,7 @@ class DownloadOptions {
         playlistItems: (playlist ?? this.playlist) ? playlistItems : null,
       );
 
-  /// The playlist, with only these videos ([items] as typed), or all of them when null.
+  /// The playlist, with only these videos ([items], e.g. "1-3,7"), or all of them when null.
   DownloadOptions withPlaylistItems(String? items) => DownloadOptions(
         audioOnly: audioOnly,
         maxHeight: maxHeight,

@@ -4,6 +4,7 @@ import 'package:videodownloader/app/app_shell.dart';
 import 'package:videodownloader/app/app_theme.dart';
 import 'package:videodownloader/engine/download_controller.dart';
 import 'package:videodownloader/features/download/download_screen.dart';
+import 'package:videodownloader/features/download/widgets/link_card.dart';
 import 'package:videodownloader/features/files/files_screen.dart';
 import 'package:videodownloader/features/settings/about_screen.dart';
 import 'package:videodownloader/features/settings/settings_screen.dart';
@@ -107,7 +108,7 @@ void main() {
     expect(find.byType(DownloadScreen), findsOneWidget);
   });
 
-  testWidgets('Convert a video to audio: from Downloaded Files, progress shows on the Download tab', (tester) async {
+  testWidgets('Convert a video to audio: from the home page, under the link card', (tester) async {
     final engine = FakeEngine.install();
     final controller = DownloadController();
     addTearDown(controller.dispose);
@@ -119,15 +120,18 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byTooltip('Downloaded Files'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Convert a video to audio'));
+    // It sits right below the link card, above the format choices.
+    final row = find.text('Convert a video to audio');
+    expect(tester.getTopLeft(row).dy, greaterThan(tester.getBottomLeft(find.byType(LinkCard)).dy));
+    expect(tester.getTopLeft(row).dy, lessThan(tester.getTopLeft(find.text('Video')).dy));
+    await tester.tap(row);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
 
     expect(engine.callNames, contains('convert'));
     expect(controller.job!.fromPhone, isTrue);
-    // Back on the Download tab, with the progress card showing the video's name.
+    // The progress card shows the video's name, and the row is hidden while it runs.
+    expect(find.text('Convert a video to audio'), findsNothing);
     expect(find.text('My holiday.mp4'), findsOneWidget);
     expect(find.text('Cancel'), findsOneWidget);
 
@@ -137,5 +141,11 @@ void main() {
     expect(find.text('My holiday.mp3'), findsOneWidget);
     // Nothing to "try again" with a link for a conversion.
     expect(find.text('Try again'), findsNothing);
+    expect(find.text('Convert a video to audio'), findsOneWidget);
+
+    // And it is no longer in Downloaded Files.
+    await tester.tap(find.byTooltip('Downloaded Files'));
+    await tester.pumpAndSettle();
+    expect(find.text('Convert a video to audio'), findsNothing);
   });
 }

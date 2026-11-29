@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -21,9 +23,27 @@ class FakeEngine {
   /// The video the user "picks" for a conversion; null means they backed out of the picker.
   String? pickedVideo = 'My holiday.mp4';
 
+  /// What `playlist` answers with: the playlist's videos, in order.
+  Map<String, Object?> playlist = {
+    'title': 'Road trip',
+    'entries': [
+      {'title': 'Leaving home', 'duration': 195.0},
+      {'title': 'The long drive', 'duration': 3725},
+      {'title': 'Arriving', 'duration': null},
+    ],
+  };
+
+  /// The app's newest release on GitHub (`latestRelease`); null means there is none.
+  Map<String, Object?>? release;
+
+  /// When set, `installUpdate` answers only once this completes (to see the download meanwhile).
+  Completer<void>? installGate;
+
   /// Set these to make the matching call fail.
   PlatformException? initError;
   PlatformException? startError;
+  PlatformException? playlistError;
+  PlatformException? updateError;
 
   MockStreamHandlerEventSink? _sink;
 
@@ -54,6 +74,9 @@ class FakeEngine {
 
   /// The names of the calls made so far.
   List<String> get callNames => [for (final c in calls) c.method];
+
+  /// How far the app update's download has got, as YtdlBridge reports it.
+  void updateProgress(int percent) => send({'type': 'update', 'percent': percent});
 
   /// Sends an event to the app, like DownloadRunner does.
   void send(Map<String, Object?> event) => _sink!.success(event);
@@ -102,6 +125,15 @@ class FakeEngine {
         if (startError != null) throw startError!;
         // null: the user backed out of the picker.
         return pickedVideo == null ? null : <String, Object?>{'name': pickedVideo};
+      case 'playlist':
+        if (playlistError != null) throw playlistError!;
+        return playlist;
+      case 'latestRelease':
+        return release;
+      case 'installUpdate':
+        await installGate?.future;
+        if (updateError != null) throw updateError!;
+        return null;
       case 'current':
         return <String, Object?>{};
       case 'cancel':

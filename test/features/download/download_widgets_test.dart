@@ -1,6 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:videodownloader/app/app_theme.dart';
+import 'package:videodownloader/engine/app_updater.dart';
 import 'package:videodownloader/engine/download_job.dart';
 import 'package:videodownloader/engine/download_options.dart';
 import 'package:videodownloader/engine/ytdl.dart';
@@ -9,8 +13,12 @@ import 'package:videodownloader/features/download/widgets/download_button.dart';
 import 'package:videodownloader/features/download/widgets/link_card.dart';
 import 'package:videodownloader/features/download/widgets/options_form.dart';
 import 'package:videodownloader/features/download/widgets/outcome_card.dart';
+import 'package:videodownloader/features/download/widgets/playlist_picker.dart';
 import 'package:videodownloader/features/download/widgets/progress_card.dart';
+import 'package:videodownloader/features/download/widgets/update_card.dart';
 import 'package:videodownloader/widgets/developer_credit.dart';
+
+import '../../support/fake_engine.dart';
 
 /// The screen's pieces must fit a small phone with large text, in light and dark.
 /// (A piece that doesn't fit makes the test fail with an overflow error.)
@@ -57,11 +65,13 @@ void main() {
 
       testWidgets('playlist choice: this video, all videos, or picked ones', (tester) async {
         var options = const DownloadOptions();
+        var picks = 0;
         Widget choice(LinkKind kind) => StatefulBuilder(
               builder: (context, setState) => PlaylistChoice(
                 options: options,
                 linkKind: kind,
                 onChanged: (o) => setState(() => options = o),
+                onPick: () => picks++,
               ),
             );
         await show(tester, choice(LinkKind.single), brightness: brightness);
@@ -69,34 +79,30 @@ void main() {
 
         await show(tester, choice(LinkKind.videoInPlaylist), brightness: brightness);
         expect(find.text('This video'), findsOneWidget);
-        expect(find.text('Which videos?'), findsNothing);
         await tester.tap(find.text('All videos'));
         await tester.pumpAndSettle();
         expect(options.playlist, isTrue);
         expect(options.playlistItems, isNull);
 
-        // Pick videos: a box appears; what is typed becomes the list.
+        // Pick videos opens the popup; nothing changes until videos are ticked there.
         await tester.tap(find.text('Pick videos'));
         await tester.pumpAndSettle();
-        expect(find.text('Which videos?'), findsOneWidget);
-        expect(options.playlistItemsOk, isFalse, reason: 'nothing typed yet');
-        await tester.enterText(find.byType(TextField), '5-7, 9');
-        await tester.pumpAndSettle();
-        expect(options.playlistItems, '5-7, 9');
-        expect(options.playlistItemsOk, isTrue);
-        expect(options.toArgs(), containsAllInOrder(['--playlist-items', '5:7,9']));
+        expect(picks, 1);
+        expect(options.playlistItems, isNull);
 
-        // Letters can't be typed; a list that doesn't read gets a hint.
-        await tester.enterText(find.byType(TextField), '7-5');
-        await tester.pumpAndSettle();
-        expect(options.playlistItemsOk, isFalse);
-        expect(find.textContaining("doesn't read as a list"), findsOneWidget);
+        // Ticked in the popup: a row says how many, and opens the popup again.
+        options = options.withPlaylistItems('1-3,7');
+        await show(tester, choice(LinkKind.videoInPlaylist), brightness: brightness);
+        expect(find.text('4 videos picked'), findsOneWidget);
+        await tester.tap(find.text('4 videos picked'));
+        expect(picks, 2);
 
-        // Back to this video only: the list no longer applies.
+        // Back to this video only: the picked ones no longer apply.
         await tester.tap(find.text('This video'));
         await tester.pumpAndSettle();
         expect(options.playlist, isFalse);
         expect(options.playlistItems, isNull);
+        expect(find.textContaining('picked'), findsNothing);
 
         // A link to a playlist itself has no "this video".
         options = const DownloadOptions();
@@ -104,6 +110,176 @@ void main() {
         expect(find.text('This video'), findsNothing);
         expect(find.text('All videos'), findsOneWidget);
         expect(find.text('Pick videos'), findsOneWidget);
+      });
+
+      group('pick videos popup', () {
+        String title(int i) => 'Clip $i: a rather long title that needs two lines on a small phone';
+        final info = PlaylistInfo('Road trip with a name too long for one line of the popup', [
+          for (var i = 1; i <= 12; i++)
+            PlaylistEntry(i, title(i), duration: Duration(seconds: i == 2 ? 3725 : 60 * i + 5)),
+        ]);
+
+        /// A button that opens the popup; what it returns lands in [result].
+        Future<void> open(WidgetTester tester, Future<PlaylistInfo> Function() load,
+            {Set<int> picked = const {}, void Function(PlaylistPick?)? result}) async {
+          await show(
+            tester,
+            Builder(
+              builder: (context) => TextButton(
+                onPressed: () async {
+                  final pick = await showPlaylistPicker(context, load: load, picked: picked);
+                  result?.call(pick);
+                },
+                child: const Text('open'),
+              ),
+            ),
+            brightness: brightness,
+          );
+          await tester.tap(find.text('open'));
+          await tester.pumpAndSettle();
+        }
+
+        testWidgets('names with checkboxes, and Select all at the top', (tester) async {
+          PlaylistPick? picked;
+          var closed = false;
+          await open(tester, () async => info, picked: {2}, result: (r) {
+            picked = r;
+            closed = true;
+          });
+          expect(find.text('Pick videos'), findsOneWidget);
+          expect(find.text(info.title), findsOneWidget);
+          expect(find.text(title(1)), findsOneWidget);
+          expect(find.text('Video 1 · 1:05'), findsOneWidget);
+          expect(find.text('Video 2 · 1:02:05'), findsOneWidget);
+          // What was picked before is ticked again.
+          expect(find.text('1 of 12'), findsOneWidget);
+          expect(find.text('Done · 1 video'), findsOneWidget);
+
+          await tester.tap(find.text('Select all'));
+          await tester.pumpAndSettle();
+          expect(find.text('12 of 12'), findsOneWidget);
+          expect(find.text('Done · 12 videos'), findsOneWidget);
+
+          // Everything ticked: Select all unticks everything, and Done waits for a tick.
+          await tester.tap(find.text('Select all'));
+          await tester.pumpAndSettle();
+          expect(find.text('0 of 12'), findsOneWidget);
+          await tester.tap(find.text('Tick the videos you want'));
+          await tester.pumpAndSettle();
+          expect(closed, isFalse);
+
+          await tester.tap(find.text(title(1)));
+          await tester.tap(find.text(title(3)));
+          await tester.pumpAndSettle();
+          expect(find.text('2 of 12'), findsOneWidget);
+          await tester.tap(find.text('Done · 2 videos'));
+          await tester.pumpAndSettle();
+          expect(closed, isTrue);
+          expect(picked!.positions, {1, 3});
+          expect(picked!.total, 12);
+          expect(find.text('Pick videos'), findsNothing);
+        });
+
+        testWidgets('closing it keeps what was chosen before', (tester) async {
+          var closed = false;
+          PlaylistPick? picked;
+          await open(tester, () async => info, result: (r) {
+            picked = r;
+            closed = true;
+          });
+          await tester.tap(find.text(title(4)));
+          await tester.tap(find.byTooltip('Close'));
+          await tester.pumpAndSettle();
+          expect(closed, isTrue);
+          expect(picked, isNull);
+        });
+
+        testWidgets('a playlist that cannot be read: Try again', (tester) async {
+          var loads = 0;
+          await open(tester, () async {
+            loads++;
+            if (loads == 1) throw YtdlException('YTDLP', 'The playlist does not exist');
+            return info;
+          });
+          expect(find.text("Couldn't load the videos"), findsOneWidget);
+          expect(find.text('Details: The playlist does not exist'), findsOneWidget);
+
+          await tester.tap(find.text('Try again'));
+          await tester.pumpAndSettle();
+          expect(loads, 2);
+          expect(find.text(title(1)), findsOneWidget);
+          expect(find.text('Select all'), findsOneWidget);
+        });
+      });
+
+      testWidgets('update card: only when a newer version is out; Update now, progress, Later', (tester) async {
+        final engine = FakeEngine.install();
+        final updater = AppUpdater(currentVersion: '1.0.0', repo: 'nadimleads/namao_app');
+        addTearDown(updater.dispose);
+        Widget card({bool busy = false}) => UpdateCard(updater: updater, busy: busy);
+
+        // Nothing out yet: no card, no room taken.
+        await show(tester, card(), brightness: brightness);
+        expect(find.text('Update available'), findsNothing);
+
+        engine
+          ..release = {
+            'tag': 'v1.1.0',
+            'apk': 'https://github.com/nadimleads/namao_app/releases/download/v1.1.0/namao.apk',
+            'page': 'https://github.com/nadimleads/namao_app/releases/tag/v1.1.0',
+          }
+          ..installGate = Completer<void>();
+        await updater.check();
+        await tester.pumpAndSettle();
+        expect(find.text('Update available'), findsOneWidget);
+        expect(find.text('Namao 1.1.0 is ready'), findsOneWidget);
+
+        // While a download runs, installing would end it.
+        await show(tester, card(busy: true), brightness: brightness);
+        expect(find.text('You can update when this download finishes'), findsOneWidget);
+        expect(tester.widget<FilledButton>(find.byWidgetPredicate((w) => w is FilledButton)).enabled, isFalse);
+
+        await show(tester, card(), brightness: brightness);
+        await tester.tap(find.text('Update now'));
+        await tester.pump();
+        expect(find.text('Downloading the update…'), findsOneWidget);
+        engine.updateProgress(42);
+        await tester.pump();
+        expect(find.text('Downloading the update… 42%'), findsOneWidget);
+        expect(find.byTooltip('Later'), findsNothing);
+
+        engine.installGate!.complete();
+        await tester.pumpAndSettle();
+        expect(find.text('Update now'), findsOneWidget);
+
+        await tester.tap(find.byTooltip('Later'));
+        await tester.pumpAndSettle();
+        expect(find.text('Update available'), findsNothing);
+      });
+
+      testWidgets('update card: a failure in plain words, Try again and the release page', (tester) async {
+        final engine = FakeEngine.install()
+          ..release = {
+            'tag': 'v1.1.0',
+            'apk': 'https://github.com/nadimleads/namao_app/releases/download/v1.1.0/namao.apk',
+            'page': 'https://github.com/nadimleads/namao_app/releases/tag/v1.1.0',
+          }
+          ..updateError = PlatformException(
+            code: 'UPDATE',
+            message: 'This update was signed differently from the Namao on this phone, so Android can\'t '
+                'install it over it. Uninstall Namao, then install the new version from the release page.',
+          );
+        final updater = AppUpdater(currentVersion: '1.0.0', repo: 'nadimleads/namao_app');
+        addTearDown(updater.dispose);
+        await updater.check();
+        await show(tester, UpdateCard(updater: updater, busy: false), brightness: brightness);
+        await tester.tap(find.text('Update now'));
+        await tester.pumpAndSettle();
+        expect(find.textContaining('signed differently'), findsOneWidget);
+        expect(find.text('Try again'), findsOneWidget);
+        await tester.tap(find.text('Open the release page'));
+        expect(engine.calls.last.method, 'openUrl');
+        expect(engine.calls.last.arguments, {'url': 'https://github.com/nadimleads/namao_app/releases/tag/v1.1.0'});
       });
 
       testWidgets('result card: a refused download in plain words, with Try again', (tester) async {

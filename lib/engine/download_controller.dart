@@ -37,6 +37,10 @@ class DownloadController extends ChangeNotifier {
   bool get canUpdate =>
       (engine == EngineState.ready || engine == EngineState.failed) && job == null && version != null;
 
+  /// Done once the Engine has started and had its first update (or failed, or a running
+  /// download was picked up instead).
+  final _startup = Completer<void>();
+
   Future<void> _start() async {
     // The app may have been opened by "Share" from another app.
     try {
@@ -46,21 +50,25 @@ class DownloadController extends ChangeNotifier {
       // Not worth stopping for.
     }
     try {
-      version = await Ytdl.init();
-      engine = EngineState.ready;
-      engineMessage = 'Engine $version';
-      notifyListeners();
-    } on YtdlException catch (e) {
-      engine = EngineState.failed;
-      engineMessage = 'Engine failed to start: $e';
-      notifyListeners();
-      return;
+      try {
+        version = await Ytdl.init();
+        engine = EngineState.ready;
+        engineMessage = 'Engine $version';
+        notifyListeners();
+      } on YtdlException catch (e) {
+        engine = EngineState.failed;
+        engineMessage = 'Engine failed to start: $e';
+        notifyListeners();
+        return;
+      }
+      // The app may have been closed while a download kept going in the background.
+      await _reconnect();
+      if (job != null) return; // Don't update yt-dlp under a running download.
+      // The yt-dlp inside the library is old; YouTube usually needs the newest one.
+      await update();
+    } finally {
+      _startup.complete();
     }
-    // The app may have been closed while a download kept going in the background.
-    await _reconnect();
-    if (job != null) return; // Don't update yt-dlp under a running download.
-    // The yt-dlp inside the library is old; YouTube usually needs the newest one.
-    await update();
   }
 
   /// Updates yt-dlp. Returns a short message for the screen.
@@ -105,6 +113,41 @@ class DownloadController extends ChangeNotifier {
     lastOutcome = null;
     notifyListeners();
     return true;
+  }
+
+  String? _playlistUrl;
+  Future<PlaylistInfo>? _playlist;
+
+  /// The videos of the playlist at [url], for the "Pick videos" popup. Each link is asked
+  /// once (opening the popup again shows the same list straight away); a failed try is
+  /// asked again the next time. Waits while the Engine is starting or being updated.
+  Future<PlaylistInfo> playlist(String url) {
+    final known = _playlist;
+    if (known != null && _playlistUrl == url) return known;
+    final list = _loadPlaylist(url);
+    _playlistUrl = url;
+    _playlist = list;
+    list.then((_) {}, onError: (Object _) {
+      if (identical(_playlist, list)) _playlist = null;
+    });
+    return list;
+  }
+
+  Future<PlaylistInfo> _loadPlaylist(String url) async {
+    // First the start-up update: the Engine inside the app is too old for YouTube.
+    await _startup.future;
+    // An update from Settings replaces the Engine; reading with it meanwhile would fail.
+    while (engine == EngineState.updating) {
+      final changed = Completer<void>();
+      void listener() {
+        if (!changed.isCompleted) changed.complete();
+      }
+      addListener(listener);
+      await changed.future;
+      removeListener(listener);
+    }
+    if (engine == EngineState.failed) throw YtdlException('ENGINE', engineMessage);
+    return Ytdl.playlist(url);
   }
 
   /// The id of the job that ended last, so a late "it started" answer doesn't bring it back.
@@ -161,6 +204,9 @@ class DownloadController extends ChangeNotifier {
         j.apply(e);
       case YtdlShared():
         sharedText.value = e.text;
+      case YtdlUpdateProgress():
+        // The app's own update; AppUpdater follows these.
+        break;
       case YtdlDone():
         _finish(e.id, e.result);
     }

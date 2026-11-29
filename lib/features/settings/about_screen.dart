@@ -52,7 +52,7 @@ class AboutScreen extends StatelessWidget {
               lines: [
                 'Download videos as MP4, in Best, 1080p, 720p or 480p',
                 'Save just the sound as an MP3',
-                'Turn a **video on your phone** into an MP3, in Downloaded Files',
+                'Turn a **video on your phone** into an MP3, right from the home page',
                 'Add English subtitles, when the video has them',
                 'Save a whole **playlist**, one video from it, or just the ones you pick',
                 'Keep going in the background, even with the screen off',
@@ -93,90 +93,96 @@ class AboutScreen extends StatelessWidget {
 class _HelloCard extends StatelessWidget {
   const _HelloCard();
 
+  // A deep plum-to-ember night, the same in light and dark mode. Eye-catching, but calm
+  // to read on: soft cream text on a dark, low-glare background. (The first version was
+  // white text on the bright red-to-orange gradient, which hurt to read; the second was
+  // a pale wash that looked too plain.)
+  static const _night = LinearGradient(
+    begin: Alignment.topLeft,
+    end: Alignment.bottomRight,
+    colors: [Color(0xFF241A3A), Color(0xFF4A1F3D), Color(0xFF7A3327)],
+    stops: [0, 0.55, 1],
+  );
+  static const _cream = Color(0xFFFFF4EC);
+  static const _amber = Color(0xFFFFC98A);
+
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
-    final scheme = Theme.of(context).colorScheme;
-    final dark = scheme.brightness == Brightness.dark;
-    // A quiet wash of the app's colours, easy on the eyes. The bright red-to-orange
-    // gradient this card used to have was tiring to read on.
-    final from = Color.alphaBlend(
-      scheme.primaryContainer.withValues(alpha: dark ? 0.45 : 0.6),
-      scheme.surface,
-    );
-    final to = Color.alphaBlend(
-      const Color(0xFFFFB38A).withValues(alpha: dark ? 0.1 : 0.2),
-      scheme.surface,
-    );
-    final body = text.bodyMedium?.copyWith(
-      color: scheme.onSurface,
-      height: 1.45,
-    );
-    return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [from, to],
-        ),
-        borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: scheme.primary.withValues(alpha: 0.12)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            'Hi, this is Nadim 👋',
-            style: text.titleLarge?.copyWith(
-              color: scheme.onSurface,
-              fontWeight: FontWeight.w800,
-            ),
-          ),
-          const SizedBox(height: 10),
-          Text.rich(
-            TextSpan(
-              children: [
-                const TextSpan(
-                  text:
-                      "I hope you're enjoying the app! I made Namao for myself, "
-                      'my close ones and anyone who needs it, so we can save ',
-                ),
-                const TextSpan(
-                  text: 'videos and audio straight to our phones.',
-                  style: TextStyle(fontWeight: FontWeight.w700),
-                ),
-                const TextSpan(text: ' '),
-                TextSpan(
-                  text: 'No ads, no sign-ups.',
-                  style: TextStyle(
-                    fontWeight: FontWeight.w800,
-                    color: scheme.primary,
-                    backgroundColor: scheme.primary.withValues(alpha: 0.1),
+    final body = text.bodyMedium?.copyWith(color: _cream.withValues(alpha: 0.9), height: 1.5);
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(24),
+      child: DecoratedBox(
+        decoration: const BoxDecoration(gradient: _night),
+        child: Stack(
+          children: [
+            // Two soft glows in the app's own colours, for a little depth.
+            Positioned(top: -70, right: -50, child: _glow(190, const Color(0xFFFF7A3D), 0.38)),
+            Positioned(bottom: -90, left: -60, child: _glow(210, const Color(0xFFFF2D55), 0.26)),
+            Padding(
+              padding: const EdgeInsets.all(20),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Hi, this is Nadim 👋',
+                    style: text.titleLarge?.copyWith(color: Colors.white, fontWeight: FontWeight.w800),
                   ),
-                ),
-                const TextSpan(
-                  text:
-                      ' Want just the sound from a video? No need for a separate '
-                      'converter app. ',
-                ),
-                const TextSpan(
-                  text: 'One app does it all.',
-                  style: TextStyle(fontWeight: FontWeight.w800),
-                ),
-              ],
+                  const SizedBox(height: 10),
+                  Text.rich(
+                    TextSpan(
+                      children: [
+                        const TextSpan(
+                          text:
+                              "I hope you're enjoying the app! I made Namao for myself, "
+                              'my close ones and anyone who needs it, so we can save ',
+                        ),
+                        const TextSpan(
+                          text: 'videos and audio straight to our phones.',
+                          style: TextStyle(fontWeight: FontWeight.w700, color: Colors.white),
+                        ),
+                        const TextSpan(text: ' '),
+                        TextSpan(
+                          text: 'No ads, no sign-ups.',
+                          style: TextStyle(
+                            fontWeight: FontWeight.w800,
+                            color: _amber,
+                            backgroundColor: Colors.white.withValues(alpha: 0.1),
+                          ),
+                        ),
+                        const TextSpan(
+                          text:
+                              ' Want just the sound from a video? No need for a separate '
+                              'converter app. ',
+                        ),
+                        const TextSpan(
+                          text: 'One app does it all.',
+                          style: TextStyle(fontWeight: FontWeight.w800, color: _amber),
+                        ),
+                      ],
+                    ),
+                    style: body,
+                  ),
+                  const SizedBox(height: 10),
+                  Text("Here's what it can do, and what it can't, so you know what to expect.", style: body),
+                ],
+              ),
             ),
-            style: body,
-          ),
-          const SizedBox(height: 10),
-          Text(
-            "Here's what it can do, and what it can't, so you know what to expect.",
-            style: body,
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
+
+  /// A round patch of colour that fades out to nothing.
+  static Widget _glow(double size, Color color, double strength) => Container(
+    width: size,
+    height: size,
+    decoration: BoxDecoration(
+      shape: BoxShape.circle,
+      gradient: RadialGradient(colors: [color.withValues(alpha: strength), color.withValues(alpha: 0)]),
+    ),
+  );
 }
 
 /// A rounded card with one line per point, each with a small icon in front.

@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- "Share app": the APK copy that other apps (WhatsApp, Bluetooth…) may read. Wiped at app start. -->
+<!-- "Share app": the APK copy that other apps (WhatsApp, Bluetooth…) may read.
+     "update": a new version of the app, downloaded for Android's installer. Both are wiped at app start. -->
 <paths>
     <cache-path name="share" path="share/" />
+    <cache-path name="update" path="update/" />
 </paths>
