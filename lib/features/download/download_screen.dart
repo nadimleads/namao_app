@@ -18,7 +18,17 @@ import 'package:videodownloader/widgets/developer_credit.dart';
 /// The main page: the link, what to download, the Download button, and the progress
 /// or result of the download that follows.
 class DownloadScreen extends StatefulWidget {
-  const DownloadScreen({super.key, required this.controller, this.updater, this.onAbout, this.onConvert});
+  const DownloadScreen({
+    super.key,
+    required this.controller,
+    this.updater,
+    this.onMenu,
+    this.onAbout,
+    this.onConvert,
+  });
+
+  /// Opens the side menu (☰ in the header).
+  final VoidCallback? onMenu;
 
   final DownloadController controller;
 
@@ -182,7 +192,14 @@ class _DownloadScreenState extends State<DownloadScreen> {
                   sliver: SliverList.list(
                     children: [
                       // The header's Update button shows only when a newer version is out.
-                      _side(AppHeader(onAbout: widget.onAbout, updater: widget.updater, busy: job != null)),
+                      _side(
+                        AppHeader(
+                          onMenu: widget.onMenu,
+                          onAbout: widget.onAbout,
+                          updater: widget.updater,
+                          busy: job != null,
+                        ),
+                      ),
                       if (_c.engine == EngineState.failed) ...[
                         _side(EngineError(message: _c.engineMessage)),
                       ],

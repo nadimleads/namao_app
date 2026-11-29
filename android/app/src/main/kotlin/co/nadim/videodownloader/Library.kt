@@ -10,6 +10,8 @@ import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
+import android.content.ActivityNotFoundException
+import android.provider.DocumentsContract
 import android.provider.MediaStore
 import android.provider.Settings
 import androidx.core.content.FileProvider
@@ -120,6 +122,30 @@ object Library {
             .setDataAndType(uri, mime.ifEmpty { "*/*" })
             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
         context.startActivity(view)
+    }
+
+    /**
+     * Opens the phone's file manager at Download/Video Downloader/[folder] ("" for the main folder).
+     * Android has no single way to do this; the Files app understands a folder's document address,
+     * and some phone makers' file managers understand "resource/folder". Throws
+     * ActivityNotFoundException when neither works (the screen then shows the path instead).
+     */
+    fun showFolder(context: Context, folder: String) {
+        val path = "${Environment.DIRECTORY_DOWNLOADS}/${FileSaver.FOLDER_NAME}" +
+            (if (folder.isNotEmpty()) "/$folder" else "")
+        val uri = DocumentsContract.buildDocumentUri("com.android.externalstorage.documents", "primary:$path")
+        for (type in listOf(DocumentsContract.Document.MIME_TYPE_DIR, "resource/folder")) {
+            val view = Intent(Intent.ACTION_VIEW)
+                .setDataAndType(uri, type)
+                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+            try {
+                context.startActivity(view)
+                return
+            } catch (e: ActivityNotFoundException) {
+                // Try the next way.
+            }
+        }
+        throw ActivityNotFoundException("No file manager can open the folder")
     }
 
     /** Copies the installed APK to cache/share/Namao-<version>.apk and returns a share sheet for it. */

@@ -242,6 +242,18 @@ class YtdlBridge(private val activity: Activity, messenger: BinaryMessenger) {
                 }
             }
 
+            // The phone's file manager at the file's folder.
+            "showInFolder" -> {
+                try {
+                    Library.showFolder(activity, call.argument<String>("folder") ?: "")
+                    result.success(null)
+                } catch (e: ActivityNotFoundException) {
+                    result.error("NO_APP", "This phone's file manager can't open the folder", null)
+                } catch (e: SecurityException) {
+                    result.error("NO_APP", "This phone's file manager can't open the folder", null)
+                }
+            }
+
             "openUrl" -> {
                 val url = call.argument<String>("url") ?: ""
                 if (!url.startsWith("https://")) {

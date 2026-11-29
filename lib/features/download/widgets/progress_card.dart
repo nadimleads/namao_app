@@ -29,15 +29,15 @@ class ProgressCard extends StatelessWidget {
     // Converting a video from the phone has a percentage too, but no size or speed.
     final ringPercent = job.showsPercent ? job.percent : null;
     return Container(
-      padding: const EdgeInsets.fromLTRB(20, 24, 20, 20),
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 14),
       decoration: BoxDecoration(
         color: scheme.surfaceContainerHigh,
-        borderRadius: BorderRadius.circular(28),
+        borderRadius: BorderRadius.circular(22),
       ),
       child: Column(
         children: [
           _Ring(percent: ringPercent),
-          const SizedBox(height: 20),
+          const SizedBox(height: 12),
           if (job.itemCount != null) ...[
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
@@ -53,22 +53,22 @@ class ProgressCard extends StatelessWidget {
                 ),
               ),
             ),
-            const SizedBox(height: 10),
+            const SizedBox(height: 8),
           ],
           Text(
             job.title.isEmpty ? job.url : job.title,
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
             textAlign: TextAlign.center,
-            style: text.titleMedium,
+            style: text.titleSmall?.copyWith(fontWeight: FontWeight.w700),
           ),
-          const SizedBox(height: 6),
+          const SizedBox(height: 2),
           Text(
             job.options.summary,
             textAlign: TextAlign.center,
             style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
           ),
-          const SizedBox(height: 18),
+          const SizedBox(height: 12),
           AnimatedSwitcher(
             duration: const Duration(milliseconds: 250),
             child: downloading
@@ -94,10 +94,10 @@ class ProgressCard extends StatelessWidget {
                 : Container(
                     key: const ValueKey('phase'),
                     width: double.infinity,
-                    padding: const EdgeInsets.symmetric(vertical: 16),
+                    padding: const EdgeInsets.symmetric(vertical: 10),
                     decoration: BoxDecoration(
                       color: scheme.surface,
-                      borderRadius: BorderRadius.circular(16),
+                      borderRadius: BorderRadius.circular(14),
                     ),
                     child: Text(
                       job.phase,
@@ -106,18 +106,18 @@ class ProgressCard extends StatelessWidget {
                     ),
                   ),
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 12),
           SizedBox(
             width: double.infinity,
-            height: 52,
+            height: 42,
             child: OutlinedButton.icon(
               onPressed: job.cancelling ? null : onCancel,
               style: OutlinedButton.styleFrom(
                 shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(18),
+                  borderRadius: BorderRadius.circular(14),
                 ),
               ),
-              icon: const Icon(Icons.close_rounded),
+              icon: const Icon(Icons.close_rounded, size: 18),
               label: Text(job.cancelling ? 'Cancelling…' : 'Cancel'),
             ),
           ),
@@ -127,7 +127,7 @@ class ProgressCard extends StatelessWidget {
   }
 }
 
-/// The big progress ring; spins while there's no percentage (getting info, merging…).
+/// The progress ring; spins while there's no percentage (getting info, merging…).
 class _Ring extends StatelessWidget {
   const _Ring({required this.percent});
 
@@ -139,15 +139,15 @@ class _Ring extends StatelessWidget {
     final text = Theme.of(context).textTheme;
     final p = percent;
     return SizedBox(
-      width: 132,
-      height: 132,
+      width: 96,
+      height: 96,
       child: Stack(
         fit: StackFit.expand,
         alignment: Alignment.center,
         children: [
           if (p == null)
             CircularProgressIndicator(
-              strokeWidth: 10,
+              strokeWidth: 7,
               strokeCap: StrokeCap.round,
               backgroundColor: scheme.surfaceContainerHighest,
             )
@@ -158,27 +158,27 @@ class _Ring extends StatelessWidget {
               curve: Curves.easeOut,
               builder: (context, value, _) => CircularProgressIndicator(
                 value: value,
-                strokeWidth: 10,
+                strokeWidth: 7,
                 strokeCap: StrokeCap.round,
                 backgroundColor: scheme.surfaceContainerHighest,
               ),
             ),
           Center(
             child: p == null
-                ? Icon(Icons.download_rounded, size: 40, color: scheme.primary)
+                ? Icon(Icons.download_rounded, size: 30, color: scheme.primary)
                 : Text.rich(
                     TextSpan(
                       children: [
                         TextSpan(
                           text: p.toStringAsFixed(p >= 100 ? 0 : 1),
-                          style: text.headlineMedium?.copyWith(
+                          style: text.titleLarge?.copyWith(
                             fontWeight: FontWeight.w800,
                             letterSpacing: -1,
                           ),
                         ),
                         TextSpan(
                           text: '%',
-                          style: text.titleMedium?.copyWith(
+                          style: text.labelLarge?.copyWith(
                             color: scheme.onSurfaceVariant,
                           ),
                         ),
@@ -203,10 +203,10 @@ class _Stat extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
     return Container(
-      padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 6),
+      padding: const EdgeInsets.symmetric(vertical: 7, horizontal: 6),
       decoration: BoxDecoration(
         color: scheme.surface,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(14),
       ),
       child: Column(
         children: [
@@ -218,7 +218,7 @@ class _Stat extends StatelessWidget {
               style: text.titleSmall?.copyWith(fontWeight: FontWeight.w800),
             ),
           ),
-          const SizedBox(height: 2),
+          const SizedBox(height: 1),
           Text(
             label,
             maxLines: 1,

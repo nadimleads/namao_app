@@ -215,7 +215,8 @@ void main() {
         final engine = FakeEngine.install();
         final updater = AppUpdater(currentVersion: '1.0.0', repo: 'nadimleads/namao_app');
         addTearDown(updater.dispose);
-        Widget header({bool busy = false}) => AppHeader(onAbout: () {}, updater: updater, busy: busy);
+        Widget header({bool busy = false}) =>
+            AppHeader(onMenu: () {}, onAbout: () {}, updater: updater, busy: busy);
 
         // Nothing out yet: only the name and the About button.
         await show(tester, header(), brightness: brightness);
@@ -337,9 +338,14 @@ void main() {
         expect(find.byTooltip('About the App'), findsNothing);
 
         var opened = 0;
-        await show(tester, AppHeader(onAbout: () => opened++), brightness: brightness);
+        var menu = 0;
+        await show(tester, AppHeader(onMenu: () => menu++, onAbout: () => opened++), brightness: brightness);
         await tester.tap(find.byTooltip('About the App'));
         expect(opened, 1);
+        // ☰ sits on the left, before the logo and the name.
+        expect(tester.getCenter(find.byTooltip('Menu')).dx, lessThan(tester.getCenter(find.text('Namao')).dx));
+        await tester.tap(find.byTooltip('Menu'));
+        expect(menu, 1);
       });
 
       testWidgets('developer credit fits on a small phone', (tester) async {

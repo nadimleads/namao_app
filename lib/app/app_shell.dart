@@ -1,12 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:videodownloader/app/app_info.dart';
 import 'package:videodownloader/app/floating_nav_bar.dart';
+import 'package:videodownloader/app/side_menu.dart';
 import 'package:videodownloader/engine/app_updater.dart';
 import 'package:videodownloader/engine/download_controller.dart';
+import 'package:videodownloader/engine/ytdl.dart';
 import 'package:videodownloader/features/download/download_screen.dart';
 import 'package:videodownloader/features/files/files_screen.dart';
 import 'package:videodownloader/features/settings/about_screen.dart';
 import 'package:videodownloader/features/settings/settings_screen.dart';
+import 'package:videodownloader/features/settings/support_card.dart';
 
 /// The floating bottom bar and its three tabs: Download, Downloaded Files, Settings.
 ///
@@ -59,9 +63,8 @@ class _AppShellState extends State<AppShell> {
 
   void _openAbout() {
     FocusScope.of(context).unfocus();
-    Navigator.of(
-      context,
-    ).push(MaterialPageRoute<void>(builder: (_) => const AboutScreen()));
+    Navigator.of(context)
+        .push(MaterialPageRoute<void>(builder: (_) => const AboutScreen()));
   }
 
   /// "Convert a video to audio" on the home page: pick a video on the phone; its progress
@@ -86,6 +89,119 @@ class _AppShellState extends State<AppShell> {
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(content: Text(text)));
   }
+
+  final _scaffold = GlobalKey<ScaffoldState>();
+
+  void _openMenu() {
+    FocusScope.of(context).unfocus();
+    HapticFeedback.selectionClick();
+    _scaffold.currentState?.openDrawer();
+  }
+
+  /// A side menu row: the menu closes first, then [action] runs.
+  VoidCallback _fromMenu(void Function() action) => () {
+    _scaffold.currentState?.closeDrawer();
+    action();
+  };
+
+  Future<void> _openUrl(String url) async {
+    try {
+      await Ytdl.openUrl(url);
+    } on YtdlException catch (e) {
+      _snack(e.message);
+    }
+  }
+
+  Future<void> _checkForUpdate() async {
+    final updater = widget.updater;
+    if (updater == null) return;
+    _snack('Looking for a new version…');
+    final answered = await updater.check();
+    if (!mounted) return;
+    final release = updater.release;
+    _snack(
+      release != null
+          ? '${AppInfo.name} ${release.version} is ready. Tap Update at the top.'
+          : answered
+          ? 'You have the newest version (${AppInfo.version}).'
+          : "Couldn't check. Are you online?",
+    );
+  }
+
+  Future<void> _openFolder() async {
+    try {
+      await Ytdl.showFolder('');
+    } on YtdlException {
+      _snack(
+        'Your files are in ${AppInfo.saveFolderName}. Open your Files app and go there.',
+      );
+    }
+  }
+
+  Future<void> _shareApp() async {
+    _snack('Preparing the app to share…');
+    try {
+      await Ytdl.shareApp();
+      if (mounted) ScaffoldMessenger.of(context).hideCurrentSnackBar();
+    } on YtdlException catch (e) {
+      _snack(e.message);
+    }
+  }
+
+  SideMenu _menu() => SideMenu(
+    groups: [
+      [
+        SideMenuItem(
+          icon: Icons.auto_awesome_rounded,
+          title: 'About the App',
+          subtitle: 'What Namao can download',
+          onTap: _fromMenu(_openAbout),
+        ),
+        SideMenuItem(
+          icon: Icons.new_releases_rounded,
+          title: "What's new",
+          subtitle: 'In version ${AppInfo.version}',
+          onTap: _fromMenu(() => _openUrl(AppInfo.whatsNewUrl)),
+        ),
+        if (widget.updater != null)
+          SideMenuItem(
+            icon: Icons.system_update_alt_rounded,
+            title: 'Check for updates',
+            subtitle: 'Get the newest Namao',
+            onTap: _fromMenu(_checkForUpdate),
+          ),
+      ],
+      [
+        SideMenuItem(
+          icon: Icons.folder_open_rounded,
+          title: 'Open the download folder',
+          subtitle: AppInfo.saveFolderName,
+          onTap: _fromMenu(_openFolder),
+        ),
+        SideMenuItem(
+          icon: Icons.share_rounded,
+          title: 'Share Namao',
+          subtitle: 'Send the app to a friend',
+          onTap: _fromMenu(_shareApp),
+        ),
+      ],
+      [
+        SideMenuItem(
+          icon: Icons.forum_rounded,
+          title: 'Report a bug or suggest an idea',
+          onTap: _fromMenu(
+            () => showSupportPopup(context, engineVersion: _c.version),
+          ),
+        ),
+        SideMenuItem(
+          icon: Icons.code_rounded,
+          title: 'Namao on GitHub',
+          subtitle: 'The open-source code',
+          onTap: _fromMenu(() => _openUrl(AppInfo.sourceUrl)),
+        ),
+      ],
+    ],
+  );
 
   void _select(int i) {
     FocusScope.of(context).unfocus();
@@ -117,14 +233,20 @@ class _AppShellState extends State<AppShell> {
           if (!didPop && _tab != 0) _select(0);
         },
         child: Scaffold(
+          key: _scaffold,
           // Pages scroll behind the floating bar.
           extendBody: true,
+          // The side menu (☰ on the home page). Swiping it open only on the Download tab.
+          drawer: _menu(),
+          drawerEnableOpenDragGesture: _tab == 0,
+          drawerScrimColor: Colors.black.withValues(alpha: 0.3),
           body: IndexedStack(
             index: _tab,
             children: [
               DownloadScreen(
                 controller: _c,
                 updater: widget.updater,
+                onMenu: _openMenu,
                 onAbout: _openAbout,
                 onConvert: _convert,
               ),

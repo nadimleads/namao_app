@@ -54,15 +54,18 @@ class AppUpdater extends ChangeNotifier {
 
   /// Asks GitHub once whether a newer version is out. No answer (offline, a private repo, no
   /// release yet) simply means no update is shown; the next app start asks again.
-  Future<void> check() async {
+  ///
+  /// Returns false when GitHub couldn't be asked (offline), true when it answered.
+  Future<bool> check() async {
     _lastCheck = _now();
     try {
       final r = await Ytdl.latestRelease(repo);
-      if (r == null || r.apkUrl.isEmpty || !isNewer(r.version, currentVersion)) return;
+      if (r == null || r.apkUrl.isEmpty || !isNewer(r.version, currentVersion)) return true;
       release = r;
       notifyListeners();
+      return true;
     } on Exception {
-      // Nothing to show.
+      return false; // Nothing to show.
     }
   }
 

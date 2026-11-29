@@ -5,11 +5,14 @@ import 'package:videodownloader/engine/app_updater.dart';
 import 'package:videodownloader/features/download/widgets/update_button.dart';
 import 'package:videodownloader/widgets/app_logo.dart';
 
-/// The logo and the app's name at the top of the main page, with a small button on the
-/// right that opens "About the App" (what it can download, and from where). When a newer
-/// version of the app is out, a glowing "Update" button appears just before it.
+/// The top of the main page: ☰ (the side menu), the logo and the app's name, and on the right
+/// a small button that opens "About the App". When a newer version of the app is out, a
+/// glowing "Update" button appears just before it.
 class AppHeader extends StatelessWidget {
-  const AppHeader({super.key, this.onAbout, this.updater, this.busy = false});
+  const AppHeader({super.key, this.onMenu, this.onAbout, this.updater, this.busy = false});
+
+  /// Opens the side menu. Without it, the ☰ button isn't shown.
+  final VoidCallback? onMenu;
 
   /// Opens the About page. Without it, the button isn't shown.
   final VoidCallback? onAbout;
@@ -28,11 +31,19 @@ class AppHeader extends StatelessWidget {
     final text = Theme.of(context).textTheme;
     return LayoutBuilder(
       builder: (context, constraints) {
-        // logo 48 + gap 14, and the About button 46 + gap 10 when there is one.
-        final fixed = 48 + 14 + (onAbout != null ? 56 : 0);
+        // ☰ 46 + gap 12 when there is one, logo 48 + gap 14, the About button 46 + gap 10 when there is one.
+        final fixed = (onMenu != null ? 58 : 0) + 48 + 14 + (onAbout != null ? 56 : 0);
         final forUpdate = (constraints.maxWidth - fixed - _minName).clamp(0.0, double.infinity);
         return Row(
           children: [
+            if (onMenu != null) ...[
+              _TileButton(
+                label: 'Menu',
+                onPressed: onMenu!,
+                child: Icon(Icons.menu_rounded, size: 24, color: Theme.of(context).colorScheme.onSurface),
+              ),
+              const SizedBox(width: 12),
+            ],
             const AppLogo(size: 48),
             const SizedBox(width: 14),
             Expanded(
@@ -67,6 +78,27 @@ class _AboutButton extends StatelessWidget {
   final VoidCallback onPressed;
 
   @override
+  Widget build(BuildContext context) => _TileButton(
+        label: 'About the App',
+        onPressed: onPressed,
+        // Paints the icon with the accent gradient.
+        child: ShaderMask(
+          blendMode: BlendMode.srcIn,
+          shaderCallback: (bounds) => AppTheme.accent.createShader(bounds),
+          child: const Icon(Icons.auto_awesome_rounded, size: 24, color: Colors.white),
+        ),
+      );
+}
+
+/// A 46 px soft rounded tile button of the header (☰ and About).
+class _TileButton extends StatelessWidget {
+  const _TileButton({required this.label, required this.onPressed, required this.child});
+
+  final String label;
+  final VoidCallback onPressed;
+  final Widget child;
+
+  @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     // The label is given here, not left to the tooltip: a tooltip alone doesn't reach
@@ -75,11 +107,11 @@ class _AboutButton extends StatelessWidget {
       // Its own item for screen readers; otherwise it is read together with the app's name.
       container: true,
       button: true,
-      label: 'About the App',
+      label: label,
       onTap: onPressed,
       excludeSemantics: true,
       child: Tooltip(
-        message: 'About the App',
+        message: label,
         excludeFromSemantics: true,
         child: Material(
           color: scheme.surfaceContainerHigh,
@@ -87,23 +119,7 @@ class _AboutButton extends StatelessWidget {
           clipBehavior: Clip.antiAlias,
           child: InkWell(
             onTap: onPressed,
-            child: SizedBox(
-              width: 46,
-              height: 46,
-              child: Center(
-                // Paints the icon with the accent gradient.
-                child: ShaderMask(
-                  blendMode: BlendMode.srcIn,
-                  shaderCallback: (bounds) =>
-                      AppTheme.accent.createShader(bounds),
-                  child: const Icon(
-                    Icons.auto_awesome_rounded,
-                    size: 24,
-                    color: Colors.white,
-                  ),
-                ),
-              ),
-            ),
+            child: SizedBox(width: 46, height: 46, child: Center(child: child)),
           ),
         ),
       ),

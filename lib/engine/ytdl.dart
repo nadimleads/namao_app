@@ -207,6 +207,15 @@ class LibraryItem {
   final String mime;
 
   bool get isAudio => mime.startsWith('audio/') || name.toLowerCase().endsWith('.mp3');
+
+  bool get isVideo =>
+      !isAudio && (mime.startsWith('video/') || RegExp(r'\.(mp4|mkv|webm|mov)$').hasMatch(name.toLowerCase()));
+
+  /// "MP3", "MP4", "SRT": the end of the file's name, in capitals.
+  String get format {
+    final dot = name.lastIndexOf('.');
+    return dot > 0 && dot < name.length - 1 ? name.substring(dot + 1).toUpperCase() : '';
+  }
 }
 
 /// A thumbnail (video frame or cover art) and the length of a file.
@@ -352,6 +361,12 @@ class Ytdl {
           ));
 
   static Future<void> openFile(LibraryItem f) => _call('openFile', {'uri': f.uri, 'mime': f.mime}, (_) {});
+
+  /// Opens the phone's file manager at the folder [f] is in. Throws `NO_APP` when it can't.
+  static Future<void> showInFolder(LibraryItem f) => showFolder(f.folder);
+
+  /// Opens the phone's file manager at Download/Video Downloader/[folder] ('' for the folder itself).
+  static Future<void> showFolder(String folder) => _call('showInFolder', {'folder': folder}, (_) {});
 
   static Future<void> shareFile(LibraryItem f) => _call('shareFile', {'uri': f.uri, 'mime': f.mime}, (_) {});
 

@@ -3,7 +3,7 @@ abstract final class AppInfo {
   static const name = 'Namao';
 
   /// Keep in step with `version:` in pubspec.yaml (a test checks this).
-  static const version = '1.0.2';
+  static const version = '1.0.3';
 
   static const tagline = 'Video and audio downloading app';
 
@@ -15,6 +15,10 @@ abstract final class AppInfo {
   /// shows. A release's tag is its version ("v1.1.0"), which must be higher than [version] here.
   /// Only a test build points it elsewhere: `--dart-define=RELEASE_REPO=owner/name`.
   static const releaseRepo = String.fromEnvironment('RELEASE_REPO', defaultValue: 'nadimleads/namao_app');
+
+  /// The app's public code, and the notes of the version that is installed.
+  static const sourceUrl = 'https://github.com/$releaseRepo';
+  static const whatsNewUrl = '$sourceUrl/releases/tag/v$version';
 
   /// Where the bug / idea form sends its email.
   static const supportEmail = 'nadim.rbssoft@gmail.com';

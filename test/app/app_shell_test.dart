@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:videodownloader/app/app_shell.dart';
+import 'package:videodownloader/app/app_info.dart';
 import 'package:videodownloader/app/app_theme.dart';
+import 'package:videodownloader/engine/app_updater.dart';
 import 'package:videodownloader/engine/download_controller.dart';
 import 'package:videodownloader/features/download/download_screen.dart';
 import 'package:videodownloader/features/download/widgets/link_card.dart';
@@ -80,6 +82,52 @@ void main() {
 
     // Back on the Download tab: not handled, so Android closes the app as usual.
     expect(await tester.binding.handlePopRoute(), isFalse);
+  });
+
+  testWidgets('☰ opens the side menu; its rows work; Back closes it first', (tester) async {
+    final engine = FakeEngine.install()
+      ..release = {'tag': 'v1.0.2', 'apk': 'https://github.com/x/y/releases/download/v1.0.2/a.apk'};
+    final controller = DownloadController();
+    addTearDown(controller.dispose);
+    final updater = AppUpdater(currentVersion: '1.0.2', repo: 'nadimleads/namao_app');
+    addTearDown(updater.dispose);
+    await tester.pumpWidget(MaterialApp(
+      theme: AppTheme.light,
+      home: AppShell(controller: controller, updater: updater),
+    ));
+    await tester.pumpAndSettle();
+
+    Future<void> openMenu() async {
+      await tester.tap(find.byTooltip('Menu'));
+      await tester.pumpAndSettle();
+    }
+
+    await openMenu();
+    expect(find.text('About the App'), findsOneWidget);
+    expect(find.text('Check for updates'), findsOneWidget);
+    expect(find.text('Share Namao'), findsOneWidget);
+
+    // Back closes the menu and stays in the app, on the Download tab.
+    expect(await tester.binding.handlePopRoute(), isTrue);
+    await tester.pumpAndSettle();
+    expect(find.text('Check for updates'), findsNothing);
+    expect(find.byType(DownloadScreen), findsOneWidget);
+
+    await openMenu();
+    await tester.tap(find.text('Check for updates'));
+    await tester.pumpAndSettle();
+    expect(find.text('You have the newest version (${AppInfo.version}).'), findsOneWidget);
+
+    await openMenu();
+    await tester.tap(find.text('Open the download folder'));
+    await tester.pumpAndSettle();
+    expect(engine.calls.last.method, 'showInFolder');
+    expect(engine.calls.last.arguments, {'folder': ''});
+
+    await openMenu();
+    await tester.tap(find.text('About the App'));
+    await tester.pumpAndSettle();
+    expect(find.byType(AboutScreen), findsOneWidget);
   });
 
   testWidgets('a shared link brings the Download tab back', (tester) async {

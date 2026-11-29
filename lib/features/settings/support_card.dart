@@ -23,6 +23,25 @@ enum SupportKind {
 
 /// Settings → Support (in a popup): a short form that opens the person's email app with a
 /// message to Nadim already written (they tap Send there). No server, nothing secret in the app.
+/// The bug / idea form as a floating popup in the middle of the screen (from Settings and from
+/// the side menu). A Dialog moves up by itself when the keyboard opens.
+Future<void> showSupportPopup(BuildContext context, {String? engineVersion}) => showDialog<void>(
+      context: context,
+      builder: (popup) => Dialog(
+        backgroundColor: Colors.transparent,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+        child: SingleChildScrollView(
+          child: SupportCard(
+            engineVersion: engineVersion,
+            onSent: () => Navigator.of(popup).pop(),
+            onClose: () => Navigator.of(popup).pop(),
+          ),
+        ),
+      ),
+    );
+
 class SupportCard extends StatefulWidget {
   const SupportCard({
     super.key,

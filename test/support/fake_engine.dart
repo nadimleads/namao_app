@@ -45,6 +45,9 @@ class FakeEngine {
   PlatformException? playlistError;
   PlatformException? updateError;
 
+  /// When set, `showInFolder` fails with it (a phone whose file manager can't open folders).
+  PlatformException? showFolderError;
+
   MockStreamHandlerEventSink? _sink;
 
   /// Call first in a test. It is taken down again when the test ends.
@@ -147,6 +150,9 @@ class FakeEngine {
         return library;
       case 'preview':
         return {'image': null, 'duration': 0};
+      case 'showInFolder':
+        if (showFolderError != null) throw showFolderError!;
+        return null;
       default:
         // takeShared, clearFinished, openUrl and the like: nothing to hand back.
         return null;

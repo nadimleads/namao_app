@@ -51,25 +51,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 
   /// The bug / idea form, as a floating popup in the middle of the screen.
-  /// (A Dialog moves up by itself when the keyboard opens.)
-  void _openSupport() {
-    showDialog<void>(
-      context: context,
-      builder: (popup) => Dialog(
-        backgroundColor: Colors.transparent,
-        surfaceTintColor: Colors.transparent,
-        elevation: 0,
-        insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
-        child: SingleChildScrollView(
-          child: SupportCard(
-            engineVersion: widget.controller.version,
-            onSent: () => Navigator.of(popup).pop(),
-            onClose: () => Navigator.of(popup).pop(),
-          ),
-        ),
-      ),
-    );
-  }
+  void _openSupport() => showSupportPopup(context, engineVersion: widget.controller.version);
 
   @override
   Widget build(BuildContext context) {
