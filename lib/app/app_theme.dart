@@ -15,6 +15,15 @@ class AppTheme {
     colors: [Color(0xFFFF2D55), Color(0xFFFF7A3D)],
   );
 
+  /// Everything about audio (the "Audio" tags, the converter): a violet that sits next to the
+  /// red-to-orange accent, and its lighter gradient for the converter's icon.
+  static const audio = Color(0xFF8B5CF6);
+  static const audioGradient = LinearGradient(
+    begin: Alignment.topLeft,
+    end: Alignment.bottomRight,
+    colors: [Color(0xFFA78BFA), Color(0xFFF472B6)],
+  );
+
   static const success = Color(0xFF2EAD6B);
   static const warning = Color(0xFFF2A33A);
 

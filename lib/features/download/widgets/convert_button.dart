@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:videodownloader/app/app_theme.dart';
 
 /// "Convert a video to audio": pick a video that is already on the phone and get its
-/// sound as an MP3, saved with the downloads.
+/// sound as an MP3, saved with the downloads. A light violet card: the app's colour for audio.
 class ConvertButton extends StatelessWidget {
   const ConvertButton({super.key, required this.onPressed});
 
@@ -11,9 +12,13 @@ class ConvertButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
+    final dark = Theme.of(context).brightness == Brightness.dark;
     return Material(
-      color: scheme.surfaceContainerHigh,
-      borderRadius: BorderRadius.circular(18),
+      color: Color.alphaBlend(AppTheme.audio.withValues(alpha: dark ? 0.16 : 0.09), scheme.surfaceContainerHigh),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(18),
+        side: BorderSide(color: AppTheme.audio.withValues(alpha: dark ? 0.30 : 0.20)),
+      ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onPressed,
@@ -25,13 +30,13 @@ class ConvertButton extends StatelessWidget {
                 width: 36,
                 height: 36,
                 decoration: BoxDecoration(
-                  color: scheme.primaryContainer,
+                  gradient: AppTheme.audioGradient,
                   borderRadius: BorderRadius.circular(11),
                 ),
-                child: Icon(
+                child: const Icon(
                   Icons.music_video_rounded,
                   size: 20,
-                  color: scheme.onPrimaryContainer,
+                  color: Colors.white,
                 ),
               ),
               const SizedBox(width: 12),
@@ -56,7 +61,7 @@ class ConvertButton extends StatelessWidget {
                   ],
                 ),
               ),
-              Icon(Icons.chevron_right_rounded, color: scheme.onSurfaceVariant),
+              const Icon(Icons.chevron_right_rounded, color: AppTheme.audio),
             ],
           ),
         ),

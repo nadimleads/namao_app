@@ -404,10 +404,8 @@ class _KindTag extends StatelessWidget {
 
   final LibraryItem item;
 
-  static const _audio = Color(0xFF8B5CF6);
-
   static Color colorOf(LibraryItem item) =>
-      item.isAudio ? _audio : item.isVideo ? AppTheme.accent.colors.first : Colors.blueGrey;
+      item.isAudio ? AppTheme.audio : item.isVideo ? AppTheme.accent.colors.first : Colors.blueGrey;
 
   @override
   Widget build(BuildContext context) {

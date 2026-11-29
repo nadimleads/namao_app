@@ -124,16 +124,22 @@ object Library {
         context.startActivity(view)
     }
 
-    /**
-     * Opens the phone's file manager at Download/Video Downloader/[folder] ("" for the main folder).
-     * Android has no single way to do this; the Files app understands a folder's document address,
-     * and some phone makers' file managers understand "resource/folder". Throws
-     * ActivityNotFoundException when neither works (the screen then shows the path instead).
-     */
-    fun showFolder(context: Context, folder: String) {
+    /** Download/Video Downloader/[folder] ("" for the main folder) as a document address. */
+    private fun folderUri(folder: String): Uri {
         val path = "${Environment.DIRECTORY_DOWNLOADS}/${FileSaver.FOLDER_NAME}" +
             (if (folder.isNotEmpty()) "/$folder" else "")
-        val uri = DocumentsContract.buildDocumentUri("com.android.externalstorage.documents", "primary:$path")
+        return DocumentsContract.buildDocumentUri("com.android.externalstorage.documents", "primary:$path")
+    }
+
+    /**
+     * Opens the phone's file manager at Download/Video Downloader/[folder] ("" for the main folder).
+     * Android has no single way to do this; Google's Files app understands a folder's document
+     * address, and some phone makers' file managers understand "resource/folder". Throws
+     * ActivityNotFoundException when neither works (then [browseIntent] is the way; it did on a
+     * moto g57, 2026-11-30).
+     */
+    fun showFolder(context: Context, folder: String) {
+        val uri = folderUri(folder)
         for (type in listOf(DocumentsContract.Document.MIME_TYPE_DIR, "resource/folder")) {
             val view = Intent(Intent.ACTION_VIEW)
                 .setDataAndType(uri, type)
@@ -147,6 +153,16 @@ object Library {
         }
         throw ActivityNotFoundException("No file manager can open the folder")
     }
+
+    /**
+     * Android's own file browser (the screen apps use to pick a file, on every phone), opened at
+     * [folder]. The person sees the files there; one they tap comes back to the app, which plays it.
+     */
+    fun browseIntent(folder: String): Intent =
+        Intent(Intent.ACTION_OPEN_DOCUMENT)
+            .addCategory(Intent.CATEGORY_OPENABLE)
+            .setType("*/*")
+            .putExtra(DocumentsContract.EXTRA_INITIAL_URI, folderUri(folder))
 
     /** Copies the installed APK to cache/share/Namao-<version>.apk and returns a share sheet for it. */
     fun shareAppIntent(context: Context): Intent {

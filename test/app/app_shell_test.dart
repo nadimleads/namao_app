@@ -106,6 +106,13 @@ void main() {
     expect(find.text('About the App'), findsOneWidget);
     expect(find.text('Check for updates'), findsOneWidget);
     expect(find.text('Share Namao'), findsOneWidget);
+    expect(find.text("What's new"), findsNothing);
+
+    // The theme can be changed right there.
+    addTearDown(() => ThemeChoice.mode.value = ThemeMode.system);
+    await tester.tap(find.text('Dark'));
+    await tester.pumpAndSettle();
+    expect(ThemeChoice.mode.value, ThemeMode.dark);
 
     // Back closes the menu and stays in the app, on the Download tab.
     expect(await tester.binding.handlePopRoute(), isTrue);
@@ -123,6 +130,15 @@ void main() {
     await tester.pumpAndSettle();
     expect(engine.calls.last.method, 'showInFolder');
     expect(engine.calls.last.arguments, {'folder': ''});
+
+    // The audio converter: Android's video picker opens (here the fake engine answers).
+    await openMenu();
+    await tester.tap(find.text('Audio converter'));
+    // Not pumpAndSettle: the progress ring turns until the conversion ends.
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(engine.calls.map((c) => c.method), contains('convert'));
+    engine.done(controller.job!.id, files: ['My holiday.mp3']);
+    await tester.pumpAndSettle();
 
     await openMenu();
     await tester.tap(find.text('About the App'));

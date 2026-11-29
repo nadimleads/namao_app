@@ -157,21 +157,21 @@ class _AppShellState extends State<AppShell> {
           subtitle: 'What Namao can download',
           onTap: _fromMenu(_openAbout),
         ),
-        SideMenuItem(
-          icon: Icons.new_releases_rounded,
-          title: "What's new",
-          subtitle: 'In version ${AppInfo.version}',
-          onTap: _fromMenu(() => _openUrl(AppInfo.whatsNewUrl)),
-        ),
         if (widget.updater != null)
           SideMenuItem(
             icon: Icons.system_update_alt_rounded,
             title: 'Check for updates',
-            subtitle: 'Get the newest Namao',
+            subtitle: 'Version ${AppInfo.version}',
             onTap: _fromMenu(_checkForUpdate),
           ),
       ],
       [
+        SideMenuItem(
+          icon: Icons.music_video_rounded,
+          title: 'Audio converter',
+          subtitle: 'Turn a phone video into MP3',
+          onTap: _fromMenu(_convert),
+        ),
         SideMenuItem(
           icon: Icons.folder_open_rounded,
           title: 'Open the download folder',
@@ -185,6 +185,7 @@ class _AppShellState extends State<AppShell> {
           onTap: _fromMenu(_shareApp),
         ),
       ],
+      const [SideMenuTheme()],
       [
         SideMenuItem(
           icon: Icons.forum_rounded,
@@ -239,7 +240,7 @@ class _AppShellState extends State<AppShell> {
           // The side menu (☰ on the home page). Swiping it open only on the Download tab.
           drawer: _menu(),
           drawerEnableOpenDragGesture: _tab == 0,
-          drawerScrimColor: Colors.black.withValues(alpha: 0.3),
+          drawerScrimColor: Colors.black.withValues(alpha: 0.18),
           body: IndexedStack(
             index: _tab,
             children: [

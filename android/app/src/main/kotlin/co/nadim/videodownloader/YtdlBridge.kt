@@ -244,13 +244,18 @@ class YtdlBridge(private val activity: Activity, messenger: BinaryMessenger) {
 
             // The phone's file manager at the file's folder.
             "showInFolder" -> {
+                val folder = call.argument<String>("folder") ?: ""
                 try {
-                    Library.showFolder(activity, call.argument<String>("folder") ?: "")
+                    Library.showFolder(activity, folder)
                     result.success(null)
-                } catch (e: ActivityNotFoundException) {
-                    result.error("NO_APP", "This phone's file manager can't open the folder", null)
-                } catch (e: SecurityException) {
-                    result.error("NO_APP", "This phone's file manager can't open the folder", null)
+                } catch (e: Exception) {
+                    // This phone's file manager can't be opened at a folder: Android's own file browser.
+                    try {
+                        activity.startActivityForResult(Library.browseIntent(folder), BROWSE_FOLDER_REQUEST)
+                        result.success(null)
+                    } catch (e: Exception) {
+                        result.error("NO_APP", "This phone's file manager can't open the folder", null)
+                    }
                 }
             }
 
@@ -360,6 +365,17 @@ class YtdlBridge(private val activity: Activity, messenger: BinaryMessenger) {
     }
 
     fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        if (requestCode == BROWSE_FOLDER_REQUEST) {
+            // A file tapped in Android's file browser: play it.
+            val uri = data?.data ?: return
+            if (resultCode != Activity.RESULT_OK) return
+            try {
+                Library.open(activity, uri, app.contentResolver.getType(uri) ?: "")
+            } catch (e: ActivityNotFoundException) {
+                // Nothing on this phone can play it; the browser simply closed.
+            }
+            return
+        }
         if (requestCode == INSTALL_PERMISSION_REQUEST) {
             val (url, result) = pendingInstall ?: return
             pendingInstall = null
@@ -528,6 +544,7 @@ class YtdlBridge(private val activity: Activity, messenger: BinaryMessenger) {
         private const val DELETE_REQUEST = 4202
         private const val PICK_VIDEO_REQUEST = 4203
         private const val INSTALL_PERMISSION_REQUEST = 4204
+        private const val BROWSE_FOLDER_REQUEST = 4205
         // Below this a download would most likely fail halfway (the file is written, then copied to Download/).
         private const val MIN_FREE_MB = 200
         // Title cut to 150 bytes: very long titles break some file systems.
